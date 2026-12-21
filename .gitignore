@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+.venv/
+.uv-cache/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.log
+server/data/raw/*
+!server/data/raw/.gitkeep
+evals/results/*/*
+!evals/results/*/.gitkeep
