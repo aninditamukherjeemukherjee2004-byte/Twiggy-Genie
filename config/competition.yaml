@@ -1,0 +1,19 @@
+revision: competition-v1
+contract_version: 1
+currency: INR
+internal_unit: paise
+paise_per_rupee: 100
+high_value:
+  comparison: gt
+  amount_paise: 200000
+minimum_supplied_intents: 25
+pricing: dish_only
+required_tools:
+  - search_restaurants
+  - get_menu
+  - add_to_cart
+  - view_cart
+  - preview_order
+  - place_order
+  - track_order
+  - cancel_order

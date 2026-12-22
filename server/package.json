@@ -3,29 +3,30 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "build": "tsc",
-    "start": "node dist/index.js",
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "seed": "node scripts/import.js",
+    "db:local": "node scripts/local-db.js"
   },
   "dependencies": {
-    "express": "^5",
-    "mongoose": "^9",
     "@modelcontextprotocol/sdk": "^1.25",
-    "zod": "^4",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "argon2": "^0.45.3",
     "bcrypt": "^6",
+    "cookie-parser": "^1.4.7",
     "cors": "^2",
     "dotenv": "^17",
-    "jose": "^6"
+    "express": "^5",
+    "jose": "^6",
+    "mongoose": "^9",
+    "yaml": "^2.9.1",
+    "zod": "^4"
   },
   "devDependencies": {
-    "@types/node": "^24",
-    "@types/bcrypt": "^6",
-    "@types/cors": "^2",
-    "@types/express": "^5",
-    "tsx": "^4",
-    "typescript": "^5.9",
-    "vitest": "^4"
+    "csv-parse": "^7.0.3",
+    "vitest": "^4",
+    "yauzl": "^3.4.0"
   }
 }

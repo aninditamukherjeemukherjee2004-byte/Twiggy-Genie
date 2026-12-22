@@ -6,7 +6,23 @@
     "server"
   ],
   "scripts": {
-    "test": "npm test --workspaces",
-    "typecheck": "npm run typecheck --workspaces"
+    "test:contracts": "vitest run tests/contracts.test.js",
+    "test": "npm run test:contracts && npm test -w server",
+    "check": "node scripts/check-js.js",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "client": "npm run dev -w client",
+    "server": "npm run dev -w server",
+    "dev": "npm run client & npm run server"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3"
   }
 }

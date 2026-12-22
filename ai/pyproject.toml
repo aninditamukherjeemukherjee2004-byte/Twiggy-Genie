@@ -3,8 +3,13 @@ name = "twiggy-genie-agent"
 version = "0.1.0"
 requires-python = ">=3.13,<3.14"
 dependencies = [
-  "fastapi", "uvicorn[standard]", "openai-agents", "mcp>=1,<2",
-  "pydantic-settings", "httpx"
+  "fastapi",
+  "uvicorn[standard]",
+  "pydantic-settings",
+  "httpx",
+  "jsonschema>=4.26.0",
+  "referencing>=0.37.0",
+  "rfc3339-validator>=0.1.4",
 ]
 
 [dependency-groups]

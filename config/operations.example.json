@@ -1,0 +1,45 @@
+{
+  "revision": "local-development-v1",
+  "contract_version": 1,
+  "database": {
+    "selection_timeout_ms": 5000,
+    "ping_timeout_ms": 2000,
+    "pool_size": 10
+  },
+  "auth": {
+    "issuer": "twiggy",
+    "audience": "twiggy-commerce",
+    "session_ttl_seconds": 3600,
+    "token_ttl_seconds": 3600,
+    "preview_ttl_seconds": 300
+  },
+  "limits": {
+    "body_bytes": 16384,
+    "max_quantity": 100,
+    "page_size": 25,
+    "max_turns": 8,
+    "rate_per_minute": 60
+  },
+  "eta": {
+    "speed_kmh": 25,
+    "route_factor": 1
+  },
+  "retry": {
+    "read": {
+      "deadline_ms": 10000,
+      "dependency_timeout_ms": 2000,
+      "max_attempts": 3,
+      "base_delay_ms": 100,
+      "max_delay_ms": 500,
+      "reconciliation_ms": 30000
+    },
+    "write": {
+      "deadline_ms": 15000,
+      "dependency_timeout_ms": 5000,
+      "max_attempts": 2,
+      "base_delay_ms": 200,
+      "max_delay_ms": 1000,
+      "reconciliation_ms": 60000
+    }
+  }
+}

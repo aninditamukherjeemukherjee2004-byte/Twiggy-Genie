@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:twiggy:intent:v1",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "action": {
+      "enum": [
+        "browse",
+        "search",
+        "menu",
+        "add",
+        "update",
+        "remove",
+        "replace",
+        "clear",
+        "view_cart",
+        "preview",
+        "track",
+        "cancel",
+        "clarify",
+        "set_constraints"
+      ]
+    },
+    "target_reference": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "quantity_operation": {
+      "enum": ["set", "increment", "decrement", "replace", "remove"]
+    },
+    "quantity": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "servings": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "positive_query": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "dietary_additions": {
+      "type": "array",
+      "items": {
+        "enum": ["veg", "jain", "eggetarian", "nonveg"]
+      }
+    },
+    "allergen_mentions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "limits": {
+      "type": "array",
+      "items": {
+        "$ref": "urn:twiggy:commerce:v1#/$defs/Limit"
+      }
+    },
+    "max_eta": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "preference_changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "attribute": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "value": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "required": ["attribute", "value"]
+      }
+    },
+    "evidence_spans": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "text": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        },
+        "required": ["field", "text"]
+      }
+    },
+    "unresolved_terms": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    }
+  },
+  "required": ["action", "evidence_spans", "unresolved_terms"]
+}

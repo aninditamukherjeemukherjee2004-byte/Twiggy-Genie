@@ -1,0 +1,74 @@
+import cookieParser from "cookie-parser";
+import cors from "cors";
+import express from "express";
+import { randomUUID } from "node:crypto";
+import { databaseReady } from "./db/connect.js";
+import { catalogueCollections } from "./db/indexes.js";
+import { mcpRouter } from "./mcp/transport.js";
+import { errorHandler } from "./middleware/errors.js";
+import { identityRoutes } from "./routes/identity.js";
+import { commerceRoutes } from "./routes/commerce.js";
+import { catalogueRoutes } from "./routes/search.js";
+import { createSessionService } from "./services/auth/session.js";
+import { createTokenService } from "./services/auth/tokens.js";
+
+/**
+ * Create and configure the Express application.
+ * @param {object} settings
+ * @returns {import("express").Express}
+ */
+export function createApp(settings) {
+  const app = express();
+  const tokenService = createTokenService(settings);
+  const sessionService = createSessionService(settings);
+
+  app.disable("x-powered-by");
+
+  app.use((_req, res, next) => {
+    res.locals.requestId = randomUUID();
+    next();
+  });
+
+  app.get("/live", (_req, res) => {
+    res.json({ status: "ok" });
+  });
+
+  app.get("/health", async (_req, res) => {
+    const timeout = settings.operations.database.ping_timeout_ms;
+    const connected = await databaseReady(timeout);
+    const head =
+      connected &&
+      (await catalogueCollections()
+        .heads.findOne({}, { timeoutMS: timeout })
+        .catch(() => null));
+    const ready = Boolean(head);
+
+    res
+      .set("Cache-Control", "no-store")
+      .status(ready ? 200 : 503)
+      .json({
+        status: ready ? "ok" : "unavailable",
+        database: connected ? "connected" : "unavailable",
+      });
+  });
+
+  app.use(
+    "/api",
+    cors({ origin: settings.CLIENT_ORIGIN, credentials: true }),
+    cookieParser(),
+    (_req, res, next) => {
+      res.set("Cache-Control", "no-store");
+      next();
+    },
+    express.json({ limit: settings.operations.limits.body_bytes }),
+    identityRoutes(tokenService, sessionService, settings.CLIENT_ORIGIN),
+    catalogueRoutes(tokenService, sessionService, settings.CLIENT_ORIGIN, settings.operations.eta),
+    commerceRoutes(tokenService, sessionService, settings.CLIENT_ORIGIN, settings)
+  );
+
+  app.use(mcpRouter(tokenService, settings));
+
+  app.use(errorHandler);
+
+  return app;
+}

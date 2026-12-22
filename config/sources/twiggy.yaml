@@ -1,0 +1,49 @@
+source: twiggy
+mapping_version: v1
+currency: INR
+price_unit: rupees
+prep_unit: minutes
+csv:
+  delimiter: ","
+  allergens_separator: ";"
+  true_value: "True"
+  false_value: "False"
+restaurants:
+  member: twiggy_genie_v1/restaurants.json
+  format: json
+  fields:
+    id: id
+    name: name
+    city: city
+    cuisine: cuisine
+    description: description
+    lat: lat
+    lng: lng
+    rating: rating
+    open_hours: open_hours
+    is_open: is_open
+    price_band: price_band
+dishes:
+  member: twiggy_genie_v1/dishes.json
+  format: json
+  fields:
+    id: id
+    restaurant_id: restaurant_id
+    name: name
+    veg_type: veg_type
+    jain_friendly: jain_friendly
+    spice_level: spice_level
+    allergens: allergens
+    price: price
+    prep_minutes: prep_minutes
+    rating: rating
+archive_sha256: c05d33d4d9099778d618b759b38c6c995690047e83b50cb12ba56ad35ce5c68f
+expected_counts:
+  restaurants: 120
+  dishes: 3000
+limits:
+  archive_bytes: 2000000
+  expanded_bytes: 4000000
+  entries: 50
+  rows_per_table: 10000
+  csv_record_bytes: 16384
