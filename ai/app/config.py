@@ -9,6 +9,7 @@ from .contracts import CONTRACT_DIGEST
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parents[1] / ".env",
+        extra="ignore",
         hide_input_in_errors=True,
         str_strip_whitespace=True,
     )

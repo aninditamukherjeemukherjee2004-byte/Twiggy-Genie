@@ -41,9 +41,21 @@ export default [
   {
     files: ["client/**/*.js", "client/**/*.jsx"],
     languageOptions: {
+      parserOptions: {
+        ecmaFeatures: { jsx: true },
+      },
       globals: {
         ...globals.browser,
       },
+    },
+    rules: {
+      "no-unused-vars": [
+        "error",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_|^[A-Z]",
+        },
+      ],
     },
   },
   prettier,

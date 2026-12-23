@@ -5,3 +5,4 @@ export { Confirmation } from "./confirmation.js";
 export { Order } from "./order.js";
 export { OperationReceipt } from "./receipt.js";
 export { SearchContext } from "./searchContext.js";
+export { Conversation } from "./conversation.js";

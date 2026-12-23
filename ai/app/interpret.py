@@ -8,13 +8,26 @@ from google.genai import types
 from .contracts import validate
 
 INTERPRET_SYSTEM_PROMPT = """You extract a typed food-ordering intent delta as JSON matching urn:twiggy:intent:v1.
+Allowed JSON keys (additionalProperties is false):
+- action (required): one of "browse", "search", "menu", "add", "update", "remove", "replace", "clear", "view_cart", "preview", "track", "cancel", "clarify", "set_constraints"
+  - Use "search" when the user asks to find or order a dish/food by name (e.g. "order chicken biryani" -> action="search", positive_query="chicken biryani").
+  - Use "add" only when referencing a specific dish ID or previously shown item.
+- target_reference (string, optional): dish_id, restaurant_id, or order_id
+- quantity_operation (optional): "set" | "increment" | "decrement" | "replace" | "remove"
+- quantity (integer >= 1, optional)
+- servings (integer >= 1, optional)
+- positive_query (string, optional): food/dish/cuisine search terms
+- dietary_additions (array of "veg"|"jain"|"eggetarian"|"nonveg", optional)
+- allergen_mentions (array of strings, optional)
+- limits (array of {amount, comparison: "lt"|"lte", scope: "order"|"unit"|"person", diners?}, optional)
+- max_eta (integer >= 0, optional)
+- evidence_spans (required array of {field, text}): each text MUST be an exact substring from user_text
+- unresolved_terms (required array of strings): empty [] when clear
+
 Rules:
 - Only extract what the user explicitly stated in the current turn.
 - Preserve omitted fields as absent (never invent defaults).
 - Never output identity, prices, totals, or approval flags.
-- Distinguish positive_query (what the user wants) from dietary_additions and allergen_mentions (exclusions).
-- Put ambiguous or unverified terms in unresolved_terms and use action="clarify" if the intent cannot be acted on safely.
-- Every item in evidence_spans must quote an exact substring from user_text.
 Return ONLY valid JSON."""
 
 

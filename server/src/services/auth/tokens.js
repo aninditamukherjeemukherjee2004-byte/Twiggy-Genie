@@ -13,10 +13,11 @@ export function createTokenService(settings) {
    * Issue a signed HS256 JWT for a user ID.
    * @param {string} subject
    * @param {number} [authVersion]
+   * @param {"mcp" | "genie"} [channel]
    * @returns {Promise<string>}
    */
-  function issue(subject, authVersion = 0) {
-    return new SignJWT({ auth_version: authVersion })
+  function issue(subject, authVersion = 0, channel = "mcp") {
+    return new SignJWT({ auth_version: authVersion, channel })
       .setProtectedHeader({ alg: "HS256", typ: "JWT" })
       .setSubject(subject)
       .setIssuer(issuer)

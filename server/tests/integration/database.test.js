@@ -15,6 +15,8 @@ import { Cart, Order, User } from "../../src/models/index.js";
 import { activeCatalogue } from "../../src/services/catalogue/publish.js";
 import { checkCatalogue } from "./helpers/catalogue.js";
 import { checkCommerce } from "./helpers/commerce.js";
+import { checkFailover } from "./helpers/failover.js";
+import { checkGenie } from "./helpers/genie.js";
 import { checkIdentity } from "./helpers/identity.js";
 import { checkMcp } from "./helpers/mcp.js";
 import { checkRetrieval } from "./helpers/retrieval.js";
@@ -91,6 +93,8 @@ test("isolated MongoDB seed, indexes and HTTP readiness", async () => {
     await checkCommerce(baseUrl);
     await checkMcp(baseUrl);
     await checkRetrieval(baseUrl, settings);
+    await checkGenie(baseUrl);
+    await checkFailover(baseUrl);
 
     const profile = {
       evaluation: true,

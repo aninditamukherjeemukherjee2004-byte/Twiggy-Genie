@@ -6,8 +6,9 @@ import { databaseReady } from "./db/connect.js";
 import { catalogueCollections } from "./db/indexes.js";
 import { mcpRouter } from "./mcp/transport.js";
 import { errorHandler } from "./middleware/errors.js";
-import { identityRoutes } from "./routes/identity.js";
+import { chatRoutes } from "./routes/chat.js";
 import { commerceRoutes } from "./routes/commerce.js";
+import { identityRoutes } from "./routes/identity.js";
 import { catalogueRoutes } from "./routes/search.js";
 import { createSessionService } from "./services/auth/session.js";
 import { createTokenService } from "./services/auth/tokens.js";
@@ -63,7 +64,8 @@ export function createApp(settings) {
     express.json({ limit: settings.operations.limits.body_bytes }),
     identityRoutes(tokenService, sessionService, settings.CLIENT_ORIGIN),
     catalogueRoutes(tokenService, sessionService, settings.CLIENT_ORIGIN, settings.operations.eta),
-    commerceRoutes(tokenService, sessionService, settings.CLIENT_ORIGIN, settings)
+    commerceRoutes(tokenService, sessionService, settings.CLIENT_ORIGIN, settings),
+    chatRoutes(tokenService, sessionService, settings.CLIENT_ORIGIN, settings)
   );
 
   app.use(mcpRouter(tokenService, settings));
