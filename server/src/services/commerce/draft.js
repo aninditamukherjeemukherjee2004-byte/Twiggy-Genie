@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { transaction } from "../../db/transactions.js";
 import { Cart } from "../../models/index.js";
+import { resolvePendingContext } from "../search/contexts.js";
 import { evaluateCart, intersectDiet } from "./pricing.js";
 import { canonicalFingerprint, lookupReceipt, storeReceipt } from "./receipts.js";
 
@@ -104,6 +105,22 @@ export async function addToCart(user, input, settings) {
       settings,
     },
     async (cart, session) => {
+      const pendingCtx = await resolvePendingContext(user, cart.draftId, input.context_id, session);
+      if (pendingCtx) {
+        cart.constraints.diet = intersectDiet(
+          user.diet,
+          intersectDiet(cart.constraints.diet ?? user.diet, pendingCtx.restrictions.diet)
+        );
+        cart.constraints.allergens = [
+          ...new Set([...(cart.constraints.allergens ?? []), ...pendingCtx.restrictions.allergens]),
+        ];
+        if (pendingCtx.restrictions.limits?.length) {
+          cart.constraints.limits = pendingCtx.restrictions.limits;
+        }
+        pendingCtx.status = "applied";
+        await pendingCtx.save({ session });
+      }
+
       const { catalogueCollections } = await import("../../db/indexes.js");
       const { activeCatalogue } = await import("../catalogue/publish.js");
       const head = await activeCatalogue();

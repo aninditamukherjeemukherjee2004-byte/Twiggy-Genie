@@ -38,6 +38,10 @@ export const serverSettingsSchema = z.object({
   MONGODB_URI: z.string().regex(/^mongodb(\+srv)?:\/\/.+/),
   JWT_SECRET: z.string().trim().min(32),
   OPERATIONS_FILE: z.string().trim().min(1),
+  QDRANT_URL: z.url().optional(),
+  QDRANT_API_KEY: z.string().trim().min(1).optional(),
+  QDRANT_COLLECTION_NAME: z.string().trim().min(1).optional(),
+  AI_SERVICE_URL: z.url().optional(),
 });
 
 /**

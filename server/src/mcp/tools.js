@@ -13,8 +13,12 @@ import {
 } from "../services/commerce/draft.js";
 import { cancelOrder, trackOrder } from "../services/commerce/lifecycle.js";
 import { previewOrder } from "../services/commerce/preview.js";
-import { effectiveRestrictions, serializeLimits } from "../services/commerce/pricing.js";
+import { effectiveRestrictions, intersectDiet, serializeLimits } from "../services/commerce/pricing.js";
 import { search } from "../services/commerce/search.js";
+import { registerSearchContext, resolveContext } from "../services/search/contexts.js";
+import { buildDishEvidence } from "../services/search/evidence.js";
+import { createQdrantClient } from "../services/search/index.js";
+import { createHttpEmbedder, hybridSearch } from "../services/search/retrieve.js";
 import { toolError, toolSuccess } from "./results.js";
 
 const idText = z.string().trim().min(1).max(128);
@@ -139,29 +143,12 @@ const getOperationShape = {
   confirmation_id: idText.optional(),
 };
 
-function toDishEvidence(dish, revision, travelMinutes) {
-  const prepMinutes = dish.prep_minutes ?? undefined;
-  return {
-    dish_id: dish.id,
-    restaurant_id: dish.restaurant_id,
-    display_name: dish.name,
-    price: dish.price,
-    currency: "INR",
-    diet_class: dish.veg_type,
-    jain_status: dish.jain_friendly,
-    listed_allergens: dish.allergens,
-    coverage_status: dish.allergens === null ? "unknown" : "known",
-    ...(dish.spice_level !== null && dish.spice_level !== undefined ? { spice: dish.spice_level } : {}),
-    ...(dish.rating !== null && dish.rating !== undefined ? { rating: dish.rating } : {}),
-    ...(prepMinutes !== undefined ? { prep_minutes: Math.ceil(prepMinutes) } : {}),
-    ...(travelMinutes !== undefined ? { travel_minutes: travelMinutes } : {}),
-    ...(dish.etaMinutes !== undefined ? { eta_minutes: dish.etaMinutes } : {}),
-    eligible: true,
-    reason_codes: [],
-    evidence_id: `${revision}:${dish.id}`,
-    catalogue_revision: revision,
-  };
-}
+const resolveContextShape = {
+  context_id: idText,
+  expected_cart_version: z.int().nonnegative(),
+  operation_id: idText,
+  decision: z.enum(["apply", "abandon"]),
+};
 
 /**
  * Create a request-scoped McpServer instance bound to the authenticated user and channel.
@@ -186,21 +173,53 @@ export function createMcpServer({ user, channel, requestId, settings }) {
       inputSchema: searchShape,
     },
     wrap(z.strictObject(searchShape), async (args) => {
-      const cart = await Cart.findOne({ userId: user._id });
-      const effective = effectiveRestrictions(user, cart?.constraints);
-      const effectiveDiet = args.veg_only ? "veg" : args.diet;
+      let cart = await Cart.findOne({ userId: user._id });
+      if (!cart) {
+        cart = await Cart.create({ userId: user._id });
+      }
+      const effective = effectiveRestrictions(user, cart.constraints);
+      const requestedDiet = args.veg_only ? "veg" : args.diet;
+      const mergedDiet = intersectDiet(effective.diet, requestedDiet);
+      const mergedAllergens = [
+        ...new Set([
+          ...effective.allergens,
+          ...(args.excluded_allergens ?? []).map((a) => a.toLowerCase().trim()),
+        ]),
+      ].sort();
+      const mergedLimits = [...effective.limits];
+      if (args.order_limit) {
+        mergedLimits.push({
+          amountPaise: Math.round(args.order_limit.amount * 100),
+          comparison: args.order_limit.comparison,
+          scope: args.order_limit.scope,
+          ...(args.order_limit.diners !== undefined ? { diners: args.order_limit.diners } : {}),
+        });
+      }
+
       const filters = {
         q: args.query,
         cuisine: args.cuisine,
-        diet: effectiveDiet ?? effective.diet,
-        allergens: [...new Set([...effective.allergens, ...(args.excluded_allergens ?? [])])],
+        diet: mergedDiet,
+        allergens: mergedAllergens,
         minRating: args.min_rating,
         maxPrice: args.max_price,
         maxEta: args.max_eta,
       };
 
-      const raw = await search(user, filters, "dishes", settings.operations.eta);
       const limit = args.limit ?? settings.operations.limits.page_size;
+      const qdrantClient = createQdrantClient(settings);
+      const aiEmbedFn = settings.AI_SERVICE_URL
+        ? createHttpEmbedder(settings.AI_SERVICE_URL, settings.operations.retry.read.dependency_timeout_ms)
+        : null;
+
+      const raw = await hybridSearch({
+        user,
+        filters,
+        limit,
+        settings,
+        qdrantClient,
+        aiEmbedFn,
+      });
 
       const grouped = new Map();
       for (const dish of raw.dishes.slice(0, limit)) {
@@ -213,17 +232,38 @@ export function createMcpServer({ user, channel, requestId, settings }) {
           };
           grouped.set(dish.restaurant_id, group);
         }
-        group.dishes.push(toDishEvidence(dish, raw.revision));
+        group.dishes.push(buildDishEvidence(dish, raw.revision));
+      }
+
+      const hasRestrictions = Boolean(
+        requestedDiet || args.excluded_allergens?.length || args.order_limit
+      );
+      let contextId;
+      if (args.purpose === "order" || (args.purpose !== "browse" && hasRestrictions)) {
+        const ctx = await registerSearchContext({
+          user,
+          draftId: cart.draftId,
+          catalogueRevision: raw.revision,
+          purpose: "order",
+          restrictions: {
+            diet: mergedDiet,
+            allergens: mergedAllergens,
+            limits: mergedLimits,
+          },
+          ttlSeconds: settings.operations.auth.preview_ttl_seconds,
+        });
+        contextId = ctx.contextId;
       }
 
       return {
         restaurants: [...grouped.values()],
+        ...(contextId ? { context_id: contextId } : {}),
         applied_constraints: {
-          diet: effective.diet,
-          allergens: effective.allergens,
-          limits: serializeLimits(effective.limits),
+          diet: mergedDiet,
+          allergens: mergedAllergens,
+          limits: serializeLimits(mergedLimits),
         },
-        retrieval_mode: "structured",
+        retrieval_mode: raw.retrieval_mode,
         catalogue_revision: raw.revision,
       };
     })
@@ -264,7 +304,7 @@ export function createMcpServer({ user, channel, requestId, settings }) {
         restaurant_id: res.restaurant.id,
         name: res.restaurant.name,
         open_status: res.restaurant.is_open ? "open" : "closed",
-        dishes: res.items.map((dish) => toDishEvidence(dish, res.revision)),
+        dishes: res.items.map((dish) => buildDishEvidence(dish, res.revision)),
         catalogue_revision: res.revision,
       };
     })
@@ -334,6 +374,15 @@ export function createMcpServer({ user, channel, requestId, settings }) {
     "set_order_constraints",
     { description: "Persist stricter dietary, allergen, or spending limits on the draft.", inputSchema: constraintsShape },
     wrap(z.strictObject(constraintsShape), (args) => setOrderConstraints(user, args, settings))
+  );
+
+  server.registerTool(
+    "resolve_context",
+    {
+      description: "Explicitly apply or abandon a pending restricted search context.",
+      inputSchema: resolveContextShape,
+    },
+    wrap(z.strictObject(resolveContextShape), (args) => resolveContext(user, args, settings))
   );
 
   server.registerTool(

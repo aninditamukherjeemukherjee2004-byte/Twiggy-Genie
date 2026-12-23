@@ -17,6 +17,7 @@ import { checkCatalogue } from "./helpers/catalogue.js";
 import { checkCommerce } from "./helpers/commerce.js";
 import { checkIdentity } from "./helpers/identity.js";
 import { checkMcp } from "./helpers/mcp.js";
+import { checkRetrieval } from "./helpers/retrieval.js";
 import { checkSearch } from "./helpers/search.js";
 
 const settings = {
@@ -89,6 +90,7 @@ test("isolated MongoDB seed, indexes and HTTP readiness", async () => {
     await checkSearch(baseUrl);
     await checkCommerce(baseUrl);
     await checkMcp(baseUrl);
+    await checkRetrieval(baseUrl, settings);
 
     const profile = {
       evaluation: true,
