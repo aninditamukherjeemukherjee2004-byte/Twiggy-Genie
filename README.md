@@ -92,3 +92,5 @@ Invoke-RestMethod -Headers $headers -Uri "$api/restaurants/R001/menu?minSpice=0&
 - GET /api/dishes returns matching dishes with restaurant_id and restaurantName. GET /api/restaurants/:id/menu returns restaurant and items. Both use q for case-insensitive literal dish name matching. An unavailable, closed or out-of-city menu returns 404. Empty matches return empty arrays.
 - Both searches support restaurantId, exact case-insensitive cuisine and minRating (restaurant rating, 0–5). All routes accept diet, comma-separated allergens, maxPrice (integer rupees), maxEta (minutes), minSpice and maxSpice (0–5). Bounds are inclusive. Request restrictions apply for one call. A higher maxPrice cannot override the saved budget. Prices cover one unit before any cart charges.
 - Results include catalogue labels and an allergen notice. Missing labels cannot establish safety. No search automatically relaxes constraints. Try a different price or ETA after user approval.
+
+for ai : uv run uvicorn app.main:create_app --port 8000

@@ -13,8 +13,10 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
         str_strip_whitespace=True,
     )
-    gemini_api_key: SecretStr = Field(min_length=1)
-    gemini_model: str = Field(min_length=1)
+    port: int = Field(default=8000, ge=1, le=65535)
+    groq_api_key: SecretStr = Field(min_length=1)
+    groq_model: str = Field(default="openai/gpt-oss-120b", min_length=1)
+    groq_fast_model: str = Field(default="openai/gpt-oss-20b", min_length=1)
     embedding_model: str = Field(min_length=1)
 
     @property

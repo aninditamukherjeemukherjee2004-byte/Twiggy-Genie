@@ -34,12 +34,24 @@ def test_interpret_turn_with_mock_client() -> None:
         "unresolved_terms": [],
     }
 
-    class FakeModels:
-        def generate_content(self, **_kwargs):
-            return SimpleNamespace(text=json.dumps(valid))
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
 
-    client = SimpleNamespace(models=FakeModels())
-    result = interpret_turn("find jain dosa", {}, api_key="k", model="gemini-flash", client=client)
+        def json(self):
+            return {"choices": [{"message": {"content": json.dumps(valid)}}]}
+
+    class FakeHttpClient:
+        def post(self, *_args, **_kwargs):
+            return FakeResponse()
+
+    result = interpret_turn(
+        "find jain dosa",
+        {},
+        api_key="k",
+        model="openai/gpt-oss-20b",
+        client=FakeHttpClient(),
+    )
     assert result["action"] == "search"
     assert result["dietary_additions"] == ["jain"]
 
@@ -80,24 +92,37 @@ def test_generate_grounded_reply_falls_back_on_unknown_evidence_id() -> None:
         }
     ]
 
-    class BadModels:
-        def generate_content(self, **_kwargs):
-            return SimpleNamespace(
-                text=json.dumps(
+    class BadResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "choices": [
                     {
-                        "selected_evidence_ids": ["rev1:HALLUCINATED"],
-                        "explanation_categories": {},
-                        "summary": "Try our secret dish.",
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "selected_evidence_ids": ["rev1:HALLUCINATED"],
+                                    "explanation_categories": {},
+                                    "summary": "Try our secret dish.",
+                                }
+                            )
+                        }
                     }
-                )
-            )
+                ]
+            }
+
+    class BadHttpClient:
+        def post(self, *_args, **_kwargs):
+            return BadResponse()
 
     reply = generate_grounded_reply(
         "idli",
         evidence,
         api_key="k",
-        model="gemini-flash",
-        client=SimpleNamespace(models=BadModels()),
+        model="openai/gpt-oss-120b",
+        client=BadHttpClient(),
     )
     assert reply["fallback"] is True
     assert reply["selected_evidence_ids"] == ["rev1:D1"]

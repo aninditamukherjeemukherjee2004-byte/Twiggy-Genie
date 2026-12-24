@@ -35,7 +35,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {
             "status": "ok",
             "contract_digest": CONTRACT_DIGEST,
-            "gemini_model": cfg.gemini_model,
+            "groq_model": cfg.groq_model,
+            "groq_fast_model": cfg.groq_fast_model,
             "embedding_model": cfg.embedding_model,
         }
 
@@ -56,8 +57,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             intent = interpret_turn(
                 req.user_text,
                 req.context,
-                api_key=cfg.gemini_api_key.get_secret_value(),
-                model=cfg.gemini_model,
+                api_key=cfg.groq_api_key.get_secret_value(),
+                model=cfg.groq_fast_model,
             )
             return {"intent": intent, "contract_digest": CONTRACT_DIGEST}
         except InterpretationError as exc:
@@ -70,8 +71,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return generate_grounded_reply(
             req.query,
             req.evidence,
-            api_key=cfg.gemini_api_key.get_secret_value(),
-            model=cfg.gemini_model,
+            api_key=cfg.groq_api_key.get_secret_value(),
+            model=cfg.groq_model,
         )
 
     return app
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    cfg = Settings()
+    uvicorn.run(create_app(cfg), host="127.0.0.1", port=cfg.port)

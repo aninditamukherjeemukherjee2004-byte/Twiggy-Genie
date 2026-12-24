@@ -1,11 +1,12 @@
-"""Stateless schema-constrained intent delta extraction via Gemini Flash."""
+"""Stateless schema-constrained intent delta extraction via Groq."""
 import json
 from typing import Any
 
-from google import genai
-from google.genai import types
+import httpx
 
 from .contracts import validate
+
+GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 INTERPRET_SYSTEM_PROMPT = """You extract a typed food-ordering intent delta as JSON matching urn:twiggy:intent:v1.
 Allowed JSON keys (additionalProperties is false):
@@ -55,24 +56,32 @@ def interpret_turn(
     model: str,
     client: Any = None,
 ) -> dict[str, Any]:
-    """Invoke Gemini Flash to extract a validated intent delta from minimized user text."""
+    """Invoke Groq to extract a validated intent delta from minimized user text."""
     if not user_text.strip():
         raise InterpretationError("Empty user_text cannot be interpreted")
 
-    genai_client = client or genai.Client(api_key=api_key)
     prompt = json.dumps({"user_text": user_text, "context": context}, ensure_ascii=False)
-
-    response = genai_client.models.generate_content(
-        model=model,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            system_instruction=INTERPRET_SYSTEM_PROMPT,
-            response_mime_type="application/json",
-            temperature=0.0,
-        ),
+    http_client = client or httpx
+    response = http_client.post(
+        GROQ_CHAT_COMPLETIONS_URL,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+        json={
+            "model": model,
+            "messages": [
+                {"role": "system", "content": INTERPRET_SYSTEM_PROMPT},
+                {"role": "user", "content": prompt},
+            ],
+            "response_format": {"type": "json_object"},
+            "temperature": 0.0,
+        },
+        timeout=30.0,
     )
-
-    raw_text = response.text or ""
+    response.raise_for_status()
+    data = response.json()
+    raw_text = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
     try:
         parsed = json.loads(raw_text)
     except json.JSONDecodeError as exc:

@@ -2,8 +2,9 @@
 import json
 from typing import Any
 
-from google import genai
-from google.genai import types
+import httpx
+
+GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 GENERATE_SYSTEM_PROMPT = """You summarize eligible food options strictly from the provided sanitized dish evidence.
 Rules:
@@ -114,18 +115,29 @@ def generate_grounded_reply(
         return deterministic_fallback(sanitized)
 
     try:
-        genai_client = client or genai.Client(api_key=api_key)
+        http_client = client or httpx
         prompt = json.dumps({"query": user_query, "evidence": sanitized}, ensure_ascii=False)
-        response = genai_client.models.generate_content(
-            model=model,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=GENERATE_SYSTEM_PROMPT,
-                response_mime_type="application/json",
-                temperature=0.2,
-            ),
+        response = http_client.post(
+            GROQ_CHAT_COMPLETIONS_URL,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": model,
+                "messages": [
+                    {"role": "system", "content": GENERATE_SYSTEM_PROMPT},
+                    {"role": "user", "content": prompt},
+                ],
+                "response_format": {"type": "json_object"},
+                "temperature": 0.2,
+            },
+            timeout=30.0,
         )
-        parsed = json.loads(response.text or "")
+        response.raise_for_status()
+        data = response.json()
+        raw_text = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+        parsed = json.loads(raw_text)
         if not isinstance(parsed, dict):
             raise ValueError("Generator output must be an object")
         return validate_grounded_reply(parsed, sanitized)
