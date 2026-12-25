@@ -39,7 +39,15 @@ export const limitSchema = new Schema(
     amountPaise: integerField(),
     comparison: { type: String, enum: ["lt", "lte"], required: true },
     scope: { type: String, enum: ["order", "unit", "person"], required: true },
-    diners: integerField(1),
+    diners: {
+      type: Number,
+      required() {
+        return this.scope === "person";
+      },
+      min: 1,
+      max: Number.MAX_SAFE_INTEGER,
+      validate: Number.isSafeInteger,
+    },
   },
   { _id: false }
 );
