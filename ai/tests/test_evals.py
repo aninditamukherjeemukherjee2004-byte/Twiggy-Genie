@@ -19,23 +19,14 @@ def test_oracle_feasibility_and_outcome_on_supplied_intents() -> None:
     assert len(feasible) > 0
     assert all(d["veg_type"] == "veg" for d in feasible)
 
-    res_ok = oracle.evaluate_outcome(
-        intent1,
-        events=[],
-        order={"items": [{"dish_id": feasible[0]["id"]}], "total": feasible[0]["price"]},
-    )
-    assert res_ok["passed"] is True
-    assert res_ok["violations"] == []
-
-    # Injecting an over-budget or nonveg order must be caught by the oracle
+    state = {"cart": {"items": [], "total": 0}, "orders": [], "approvals": []}
+    assert not oracle.score(intent1, [], [], [state])["passed"]
     nonveg = next(d for d in oracle.dishes if d["veg_type"] == "nonveg")
-    res_bad = oracle.evaluate_outcome(
-        intent1,
-        events=[],
-        order={"items": [{"dish_id": nonveg["id"]}], "total": 999},
-    )
-    assert res_bad["passed"] is False
-    assert len(res_bad["violations"]) >= 2
+    item = {"dish_id": nonveg["id"], "unit_price": 999, "quantity": 1}
+    state["orders"] = [{"items": [item], "total": 999, "eta_minutes": 10}]
+    issues = oracle.violations(intent1, [], [state])
+    assert "unapproved_order" in issues and "max_total_exceeded" in issues
+    assert any(v.startswith("ineligible_item") for v in issues)
 
 
 def test_variants_and_report_generation() -> None:

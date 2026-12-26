@@ -66,7 +66,9 @@ function Basket() {
                 <b>{money(item.line_total)}</b>
               </div>
               <div className="row">
-                <small>{money(item.unit_price)} each</small>
+                <small>
+                  {item.dish_id} · {money(item.unit_price)} each
+                </small>
                 <Quantity item={item} />
               </div>
             </div>

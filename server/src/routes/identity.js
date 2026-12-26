@@ -3,7 +3,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { transaction } from "../db/transactions.js";
 import { authenticate } from "../middleware/auth.js";
-import { Cart, Confirmation, User } from "../models/index.js";
+import { Cart, Confirmation, SearchContext, User } from "../models/index.js";
 import { resolveCityCenter, resolveUserAddress } from "../services/auth/location.js";
 import { SESSION_COOKIE } from "../services/auth/session.js";
 
@@ -217,7 +217,20 @@ export function identityRoutes(tokenService, sessionService, allowedOrigin) {
       }
 
       await Confirmation.deleteMany({ userId: current._id, consumedAt: null }, { session });
-      await Cart.updateOne({ userId: current._id }, { $inc: { version: 1 } }, { session });
+      await SearchContext.updateMany(
+        { userId: current._id, status: "pending" },
+        { $set: { status: "abandoned" } },
+        { session }
+      );
+      await Cart.updateOne(
+        { userId: current._id },
+        {
+          $unset: { "constraints.diet": "" },
+          $set: { "constraints.allergens": [], "constraints.limits": [] },
+          $inc: { version: 1 },
+        },
+        { session }
+      );
 
       return { conflict: false, user: updated };
     });

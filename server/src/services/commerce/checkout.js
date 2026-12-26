@@ -44,12 +44,13 @@ export function buildDeadlines(placedAt, timing = {}, msPerMinute = SIM_MS_PER_M
 }
 
 function serializeChallenge(confirmation) {
+  const total = confirmation.total / 100;
   return {
     code: "HIGH_VALUE_CONFIRMATION_REQUIRED",
     challenge_id: confirmation.challengeId,
-    amount: confirmation.total / 100,
+    amount: total,
     expires_at: confirmation.challengeExpiresAt.toISOString(),
-    next_action: "Confirm the high-value total and resubmit place_order with challenge_response.",
+    next_action: `Ooh, quick heads-up! Your order total is ₹${total}, which is over ₹2,000. Are you sure you'd like to place it? Please confirm again and resubmit place_order with challenge_response.`,
   };
 }
 
@@ -243,6 +244,7 @@ export async function placeOrder(user, input, settings, channel = "mcp") {
 
     cart.items = [];
     cart.restaurantId = undefined;
+    cart.constraints = { allergens: [], limits: [] };
     cart.draftId = randomUUID();
     cart.activePreviewGeneration = 0;
     await cart.save({ session });

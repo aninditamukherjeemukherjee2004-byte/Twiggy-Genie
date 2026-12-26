@@ -91,6 +91,7 @@ export async function search(profile, filters, mode, etaPolicy, options = {}) {
         ? (filters.cartSubtotalPaise ?? 0)
         : 0;
     const projectedTotalPaise = basePaise + dish.price_paise * qty;
+    if (projectedTotalPaise > profile.budgetPaise) return false;
     if (maxTotalPaise !== undefined && projectedTotalPaise > maxTotalPaise) {
       return false;
     }
@@ -171,6 +172,8 @@ export async function search(profile, filters, mode, etaPolicy, options = {}) {
       group.items.map((dish) => ({
         ...dish,
         restaurantName: group.restaurant.name,
+        restaurantRating: group.restaurant.rating,
+        cuisine: group.restaurant.cuisine,
       }))
     ),
     revision,
@@ -219,6 +222,11 @@ export async function findAllergenExclusions(profile, filters) {
     )
     .map((restaurant) => restaurant.id);
 
+  const matchingVenues = new Set(
+    restaurants
+      .filter((r) => r.cuisine.toLowerCase().includes(query) || r.name.toLowerCase().includes(query))
+      .map((r) => r.id)
+  );
   if (!venueIds.length) {
     return null;
   }
@@ -234,7 +242,7 @@ export async function findAllergenExclusions(profile, filters) {
         ),
       },
     })
-    .project({ name: 1, veg_type: 1, jain_friendly: 1, prep_minutes: 1, allergens: 1 })
+    .project({ restaurant_id:1, name: 1, veg_type: 1, jain_friendly: 1, prep_minutes: 1, allergens: 1 })
     .toArray();
 
   const isDietAllowed = eligibility(
@@ -250,7 +258,11 @@ export async function findAllergenExclusions(profile, filters) {
   let hasUnknownCoverage = false;
 
   for (const dish of dishes) {
-    if (!dish.name.toLowerCase().includes(query) || dish.prep_minutes === null || dish.veg_type === null) {
+    if (
+      (!matchingVenues.has(dish.restaurant_id) && !dish.name.toLowerCase().includes(query)) ||
+      dish.prep_minutes === null ||
+      dish.veg_type === null
+    ) {
       continue;
     }
     const candidate = {

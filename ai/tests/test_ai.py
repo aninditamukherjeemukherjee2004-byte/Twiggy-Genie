@@ -25,6 +25,11 @@ def test_validate_intent_delta_rejects_hallucinated_span() -> None:
         validate_intent_delta(payload, "find biryani without peanuts")
 
 
+def test_empty_model_filters_are_not_venue_or_cuisine_names() -> None:
+    parsed = validate_intent_delta({"action": "search", "cuisine": [], "restaurant": []}, "spicy food")
+    assert not parsed.get("preference_changes")
+
+
 def test_validate_intent_delta_rescues_supported_filters_from_unresolved_terms() -> None:
     payload = {
         "action": "search",
@@ -70,6 +75,137 @@ def test_interpret_turn_with_mock_client() -> None:
     )
     assert result["action"] == "search"
     assert result["dietary_additions"] == ["jain"]
+
+
+def test_interpret_turn_forwards_cart_context_for_relative_updates() -> None:
+    captured: dict = {}
+    valid = {
+        "action": "update",
+        "target_reference": "D0933",
+        "quantity_operation": "increment",
+        "quantity": 4,
+        "evidence_spans": [{"field": "quantity", "text": "4"}],
+        "unresolved_terms": [],
+    }
+
+    class FakeResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": json.dumps(valid)}}]}
+
+    class CapturingClient:
+        def post(self, _url, **kwargs):
+            captured["payload"] = kwargs.get("json", {})
+            return FakeResponse()
+
+    ctx = {
+        "cart_items": [{"dish_id": "D0933", "name": "Millet Khichdi (Combo)", "quantity": 1}],
+        "last_cart_item_id": "D0933",
+    }
+    result = interpret_turn(
+        "increase the previous order to 4 more items",
+        ctx,
+        api_key="k",
+        model="openai/gpt-oss-20b",
+        client=CapturingClient(),
+    )
+    assert result["action"] == "update"
+    assert result["target_reference"] == "D0933"
+    assert result["quantity_operation"] == "increment"
+    assert result["quantity"] == 4
+    user_msg = json.loads(captured["payload"]["messages"][1]["content"])
+    assert user_msg["context"]["last_cart_item_id"] == "D0933"
+    assert user_msg["context"]["cart_items"][0]["dish_id"] == "D0933"
+
+
+def test_interpret_turn_retries_without_json_mode_on_groq_400() -> None:
+    import httpx
+
+    calls = []
+    valid = {
+        "action": "search",
+        "positive_query": "dosa",
+        "evidence_spans": [{"field": "positive_query", "text": "dosa"}],
+        "unresolved_terms": [],
+    }
+
+    class FakeErrorResponse:
+        status_code = 400
+        text = '{"error":{"code":"json_validate_failed"}}'
+
+        def raise_for_status(self):
+            raise httpx.HTTPStatusError("400", request=httpx.Request("POST", "https://api.groq.com"), response=self)
+
+    class FakeOkResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": "```json\n" + json.dumps(valid) + "\n```"}}]}
+
+    class RetryClient:
+        def post(self, _url, **kwargs):
+            calls.append(kwargs["json"])
+            return FakeErrorResponse() if len(calls) == 1 else FakeOkResponse()
+
+    result = interpret_turn(
+        "find dosa",
+        {},
+        api_key="k",
+        model="openai/gpt-oss-20b",
+        client=RetryClient(),
+    )
+    assert result["action"] == "search"
+    assert "response_format" in calls[0]
+    assert "response_format" not in calls[1]
+
+
+def test_interpret_turn_falls_back_to_stronger_model_before_disabling_json_mode() -> None:
+    import httpx
+
+    calls = []
+    valid = {
+        "action": "update",
+        "quantity_operation": "increment",
+        "quantity": 4,
+        "evidence_spans": [{"field": "quantity", "text": "4"}],
+        "unresolved_terms": [],
+    }
+
+    class FakeErrorResponse:
+        status_code = 400
+        text = '{"error":{"code":"json_validate_failed"}}'
+
+        def raise_for_status(self):
+            raise httpx.HTTPStatusError("400", request=httpx.Request("POST", "https://api.groq.com"), response=self)
+
+    class FakeOkResponse:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": "Sure! " + json.dumps(valid)}}]}
+
+    class FallbackClient:
+        def post(self, _url, **kwargs):
+            calls.append(kwargs["json"])
+            return FakeErrorResponse() if len(calls) == 1 else FakeOkResponse()
+
+    result = interpret_turn(
+        "add 4 more",
+        {},
+        api_key="k",
+        model="openai/gpt-oss-20b",
+        fallback_model="openai/gpt-oss-120b",
+        client=FallbackClient(),
+    )
+    assert result["action"] == "update"
+    assert result["quantity"] == 4
+    assert calls[0]["model"] == "openai/gpt-oss-20b"
+    assert calls[1]["model"] == "openai/gpt-oss-120b"
+    assert "response_format" in calls[1]
 
 
 def test_sanitize_evidence_strips_untrusted_fields() -> None:
@@ -156,6 +292,19 @@ def test_generate_grounded_reply_falls_back_on_unknown_evidence_id() -> None:
 
     assert deterministic_fallback([])["selected_evidence_ids"] == []
 
+    fallback_ctx = deterministic_fallback(
+        evidence,
+        suggestion_context={
+            "mode": "add_no_exact_match",
+            "requested_query": "thali",
+            "relaxed_filters": [],
+            "applied_constraints": {"diet": "jain", "allergens": ["peanut"]},
+        },
+    )
+    assert "thali" in fallback_ctx["summary"]
+    assert "Jain-friendly" in fallback_ctx["summary"]
+    assert "Idli" in fallback_ctx["summary"]
+
 
 def test_embed_texts_checks_dimensions() -> None:
     class FakeDense:
@@ -184,3 +333,20 @@ def test_embed_texts_checks_dimensions() -> None:
             dense_encoder=FakeDense(),
             sparse_encoder=FakeSparse(),
         )
+
+
+def test_generator_restores_catalogue_references() -> None:
+    item = {"eligible": True, "evidence_id": "long-revision:sample", "display_name": "Rice"}
+
+    def post(url, **kwargs):
+        payload = json.loads(kwargs["json"]["messages"][1]["content"])
+        key = payload["evidence"][0]["evidence_id"]
+        assert key != item["evidence_id"]
+        message = json.dumps({"summary": "Rice", "selected_evidence_ids": [key],
+                              "explanation_categories": {key: ["match"]}})
+        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: {
+            "choices": [{"message": {"content": message}}]})
+
+    result = generate_grounded_reply("rice", [item], "test", "test", client=SimpleNamespace(post=post))
+    assert result["selected_evidence_ids"] == [item["evidence_id"]]
+    assert result["explanation_categories"] == {item["evidence_id"]: ["match"]}

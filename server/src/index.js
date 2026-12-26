@@ -5,6 +5,11 @@ import { connectDatabase } from "./db/connect.js";
 import { startOrderWorker } from "./services/workers/orders.js";
 
 const settings = loadSettings();
+if (process.env.TWIGGY_OFFLINE === "1") {
+  delete settings.AI_SERVICE_URL;
+  delete settings.QDRANT_URL;
+  console.log("Offline demo: local interpretation and catalogue search only.");
+}
 
 try {
   await connectDatabase(settings.MONGODB_URI, settings.MONGODB_DB, settings.operations.database);

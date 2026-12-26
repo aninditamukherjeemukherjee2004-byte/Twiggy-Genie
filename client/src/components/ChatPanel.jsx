@@ -74,25 +74,32 @@ function Approval({ reply }) {
   const challenge = action?.kind === "challenge";
   return (
     <article className="receipt preview">
-      <h3>{challenge ? "Confirm this high-value order" : "Review your order"}</h3>
+      <h3>{challenge ? "Heads-up! Over ₹2,000" : "Review your order"}</h3>
       <Summary value={preview.cart} />
       <p>
         {preview.masked_destination} · ETA {preview.eta_minutes} min
       </p>
       {ready ? (
-        <div className="row">
-          <button className="quiet" disabled={busy} onClick={() => decide(reply, "decline")}>
-            Decline
-          </button>
-          <button className="primary" disabled={busy} onClick={() => decide(reply, "accept")}>
+        <>
+          <small>
             {challenge
-              ? "Confirm again"
-              : preview.requires_high_value_ack
-                ? "Continue"
-                : "Place order"}{" "}
-            · {money(preview.cart.total)}
-          </button>
-        </div>
+              ? `Your total is ${money(preview.cart.total)}, which is over ₹2,000 — just type “yes” or tap Confirm again if you're sure!`
+              : "Type “yes” or use the button below to confirm."}
+          </small>
+          <div className="row">
+            <button className="quiet" disabled={busy} onClick={() => decide(reply, "decline")}>
+              Decline
+            </button>
+            <button className="primary" disabled={busy} onClick={() => decide(reply, "accept")}>
+              {challenge
+                ? "Confirm again"
+                : preview.requires_high_value_ack
+                  ? "Continue"
+                  : "Place order"}{" "}
+              · {money(preview.cart.total)}
+            </button>
+          </div>
+        </>
       ) : (
         <small>
           {active ? "Preview expired. Start checkout again." : "This preview is closed."}
@@ -169,7 +176,7 @@ function Answer({ reply, playback, speech, recording }) {
         )}
         {reply.error && <p className="notice">{reply.error}</p>}
         {reply.text &&
-          !reply.preview &&
+          (!reply.preview || reply.action?.kind === "challenge") &&
           !(reply.restaurants && reply.fallback && reply.language !== "hinglish") && (
             <p>{reply.text}</p>
           )}

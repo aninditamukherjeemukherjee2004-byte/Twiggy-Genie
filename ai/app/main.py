@@ -1,4 +1,5 @@
 """Private FastAPI worker for intent extraction, embeddings, and grounded generation."""
+import logging
 from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException
@@ -11,6 +12,8 @@ from .embeddings import embed_texts
 from .generate import generate_grounded_reply
 from .interpret import InterpretationError, interpret_turn
 from .voice import voice_routes
+
+logger = logging.getLogger(__name__)
 
 
 class EmbedRequest(BaseModel):
@@ -27,6 +30,7 @@ class GenerateRequest(BaseModel):
     query: str = Field(min_length=1, max_length=500)
     evidence: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
     language: Literal["en", "hinglish"] = "en"
+    suggestion_context: dict[str, Any] | None = None
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -63,14 +67,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 req.context,
                 api_key=cfg.groq_api_key.get_secret_value(),
                 model=cfg.groq_fast_model,
+                fallback_model=cfg.groq_model,
             )
             return {"intent": intent, "contract_digest": CONTRACT_DIGEST}
         except InterpretationError as exc:
+            logger.warning("Interpretation validation failed: %s", exc)
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except httpx.HTTPStatusError as exc:
+            logger.error("Groq /interpret HTTP %s", exc.response.status_code)
             status = 429 if exc.response.status_code == 429 else 503
-            raise HTTPException(status_code=status, detail="Interpreter unavailable") from exc
+            headers = {"Retry-After": exc.response.headers.get("retry-after", "10")}
+            raise HTTPException(status_code=status, detail="Interpreter unavailable", headers=headers) from exc
         except Exception as exc:
+            logger.exception("Unexpected error in /interpret: %s", exc)
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     @app.post("/generate")
@@ -81,6 +90,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             api_key=cfg.groq_api_key.get_secret_value(),
             model=cfg.groq_model,
             language=req.language,
+            suggestion_context=req.suggestion_context,
         )
 
     return app

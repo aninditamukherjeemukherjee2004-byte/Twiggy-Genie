@@ -9,7 +9,8 @@ export function Summary({ value }) {
       {value.items.map((item) => (
         <div key={item.dish_id}>
           <span>
-            {item.quantity} × {item.name}
+            {item.quantity} × {item.name}{" "}
+            <small className="dish-id">({item.dish_id})</small>
           </span>
           <span>{money(item.line_total)}</span>
         </div>

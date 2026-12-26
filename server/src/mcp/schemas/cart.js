@@ -28,6 +28,7 @@ export const removeCartItemShape = {
 export const replaceCartItemShape = {
   old_dish_id: idText,
   new_dish_id: idText,
+  require_less_spicy: z.boolean().optional(),
   quantity: z.int().positive().optional(),
   expected_cart_version: z.int().nonnegative().optional(),
   operation_id: idText.optional(),

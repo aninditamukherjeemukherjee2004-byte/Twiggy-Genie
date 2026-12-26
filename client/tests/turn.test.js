@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import {
   canApprove,
+  typedApproval,
   hasAddress,
   nextOrderPollDelay,
   ORDER_STEPS,
@@ -42,6 +43,17 @@ describe("checkout", () => {
   const preview = { cart, expires_at: "2030-01-01T00:00:00Z" };
   const action = { pending_action_id: "p", kind: "approval" };
   const now = Date.parse("2029-01-01T00:00:00Z");
+  it("binds a typed yes only to the latest active approval or challenge", () => {
+    const reply = { id: "turn", action };
+    expect(typedApproval(" YES ", reply, "turn", false)).toBe(true);
+    expect(typedApproval("yes", { ...reply, action: { kind: "challenge" } }, "turn", false)).toBe(
+      true
+    );
+    expect(typedApproval("yes", undefined, null, false)).toBe(false);
+    expect(typedApproval("yes", reply, "old", false)).toBe(false);
+    expect(typedApproval("yes", reply, "turn", true)).toBe(false);
+    expect(typedApproval("yes but wait", reply, "turn", false)).toBe(false);
+  });
   it("requires a delivery address even when a typed message triggered checkout", () => {
     for (const address of [undefined, " ", " City centre ", "CITY CENTRE"]) {
       expect(hasAddress({ address })).toBe(false);
@@ -103,9 +115,7 @@ describe("order lifecycle polling", () => {
       "DELIVERED",
     ]);
     expect(nextOrderPollDelay([])).toBeNull();
-    expect(
-      nextOrderPollDelay([{ status: "DELIVERED" }, { status: "CANCELLED" }])
-    ).toBeNull();
+    expect(nextOrderPollDelay([{ status: "DELIVERED" }, { status: "CANCELLED" }])).toBeNull();
 
     const now = Date.parse("2026-12-26T00:00:00.000Z");
     expect(

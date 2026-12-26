@@ -32,9 +32,7 @@ export function registerSearchTools(server, { user, settings, wrap }) {
         cart = await Cart.create({ userId: user._id });
       }
       const effective = effectiveRestrictions(user, cart.constraints);
-      const requestedDiet = args.veg_only
-        ? intersectDiet(args.diet ?? "veg", "veg")
-        : args.diet;
+      const requestedDiet = args.veg_only ? intersectDiet(args.diet ?? "veg", "veg") : args.diet;
       const mergedDiet = intersectDiet(effective.diet, requestedDiet);
       const aiEmbedFn = settings.AI_SERVICE_URL
         ? createHttpEmbedder(
@@ -49,7 +47,7 @@ export function registerSearchTools(server, { user, settings, wrap }) {
         ],
         { embedFn: aiEmbedFn }
       );
-      const mergedLimits = [...effective.limits];
+      const mergedLimits = cart.items.length > 0 ? [...effective.limits] : [];
       if (args.order_limit) {
         mergedLimits.push({
           amountPaise: Math.round(args.order_limit.amount * 100),
@@ -66,6 +64,7 @@ export function registerSearchTools(server, { user, settings, wrap }) {
       }
 
       const filters = {
+        restaurantName: args.restaurant_name,
         q: args.query,
         cuisine: args.cuisine,
         diet: mergedDiet,
@@ -75,6 +74,7 @@ export function registerSearchTools(server, { user, settings, wrap }) {
         maxTotal: args.max_total,
         quantity: args.quantity,
         maxEta: args.max_eta,
+        minSpice: args.min_spice,
         limits: mergedLimits,
         cartRestaurantId: args.purpose !== "browse" ? cart.restaurantId : undefined,
         cartSubtotalPaise,
@@ -106,8 +106,10 @@ export function registerSearchTools(server, { user, settings, wrap }) {
         group.dishes.push(buildDishEvidence(dish, raw.revision, dish.travelMinutes));
       }
 
+      const priceWasRelaxed = raw.relaxed_filters?.includes("price") ?? false;
+      const contextLimits = priceWasRelaxed ? [] : mergedLimits;
       const hasRestrictions = Boolean(
-        requestedDiet || args.excluded_allergens?.length || args.order_limit
+        requestedDiet || args.excluded_allergens?.length || contextLimits.length
       );
       let contextId;
       if (args.purpose === "order" || (args.purpose !== "browse" && hasRestrictions)) {
@@ -119,26 +121,45 @@ export function registerSearchTools(server, { user, settings, wrap }) {
           restrictions: {
             diet: mergedDiet,
             allergens: mergedAllergens,
-            limits: mergedLimits,
+            limits: contextLimits,
           },
           ttlSeconds: settings.operations.auth.preview_ttl_seconds,
         });
         contextId = ctx.contextId;
       }
 
-      const needle = args.query?.trim().toLowerCase();
+      const needle = (args.query || args.cuisine)?.trim().toLowerCase();
       const hasLexicalMatch = needle
-        ? raw.dishes.some((dish) => dish.name.toLowerCase().includes(needle))
+        ? raw.dishes.some((dish) =>
+            [dish.name, dish.restaurantName, dish.cuisine].some((value) =>
+              value?.toLowerCase().includes(needle)
+            )
+          )
         : true;
       const allergenExclusions =
         needle && !hasLexicalMatch && mergedAllergens.length
-          ? await findAllergenExclusions(user, { ...filters, allergens: mergedAllergens })
+          ? await findAllergenExclusions(user, {
+              ...filters,
+              q: needle,
+              allergens: mergedAllergens,
+            })
           : null;
+
+      const suggestionMode = raw.suggestion_mode ?? "direct";
+      const suggestionContext =
+        suggestionMode !== "direct"
+          ? {
+              mode: suggestionMode,
+              relaxed_filters: raw.relaxed_filters ?? [],
+              ...(args.query ? { requested_query: args.query } : {}),
+            }
+          : undefined;
 
       return {
         restaurants: [...grouped.values()],
         ...(contextId ? { context_id: contextId } : {}),
         ...(allergenExclusions ? { allergen_exclusions: allergenExclusions } : {}),
+        ...(suggestionContext ? { suggestion_context: suggestionContext } : {}),
         applied_constraints: {
           diet: mergedDiet,
           allergens: mergedAllergens,
@@ -159,11 +180,9 @@ export function registerSearchTools(server, { user, settings, wrap }) {
     wrap(z.strictObject(menuShape), async (args) => {
       const cart = await Cart.findOne({ userId: user._id });
       const effective = effectiveRestrictions(user, cart?.constraints);
-      const requestedDiet = args.veg_only
-        ? intersectDiet(args.diet ?? "veg", "veg")
-        : args.diet;
+      const requestedDiet = args.veg_only ? intersectDiet(args.diet ?? "veg", "veg") : args.diet;
       const mergedDiet = intersectDiet(effective.diet, requestedDiet);
-      const mergedLimits = [...effective.limits];
+      const mergedLimits = cart.items.length > 0 ? [...effective.limits] : [];
       if (args.order_limit) {
         mergedLimits.push({
           amountPaise: Math.round(args.order_limit.amount * 100),
@@ -187,6 +206,7 @@ export function registerSearchTools(server, { user, settings, wrap }) {
         user,
         {
           restaurantId: args.restaurant_id,
+          restaurantName: args.restaurant_name,
           q: args.query,
           cuisine: args.cuisine,
           minRating: args.min_rating,
@@ -199,6 +219,7 @@ export function registerSearchTools(server, { user, settings, wrap }) {
           maxTotal: args.max_total,
           quantity: args.quantity,
           maxEta: args.max_eta,
+          minSpice: args.min_spice,
           limits: mergedLimits,
           cartRestaurantId: args.purpose !== "browse" ? cart?.restaurantId : undefined,
           cartSubtotalPaise,

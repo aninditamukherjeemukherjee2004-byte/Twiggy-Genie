@@ -81,6 +81,17 @@ export async function checkGenie(baseUrl) {
   expect(updated.payload.cart.items).toMatchObject([{ dish_id: "D1965", quantity: 1 }]);
   expect(updated.payload.cart.total).toBe(186);
 
+  // A vague edit must ask one question without creating an item.
+  const emptyEdit = await streamTurn({
+    turn_id: "empty-edit",
+    expected_turn_version: 0,
+    message: "make it two",
+  });
+  expect(emptyEdit.find((e) => e.event_type === "message").payload.text.match(/\?/g)).toHaveLength(
+    1
+  );
+  expect(emptyEdit.some((e) => e.payload.kind === "cart")).toBe(false);
+
   // 1. Search turn via Genie SSE -> creates conversation & runs search_restaurants via MCP
   const searchEvents = await streamTurn({
     turn_id: "genie-t1",
@@ -197,4 +208,50 @@ export async function checkGenie(baseUrl) {
   const replay = await replayRes.json();
   expect(replay.completed).toBe(true);
   expect(replay.events.length).toBeGreaterThan(0);
+
+  // 9. Vague query ("order me something for dinner") always suggests eligible top-rated dishes
+  const dinnerUserRes = await fetch(`${api}eval/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ diet: "jain", city: "Bengaluru", allergens: ["peanut"], budget: 1000 }),
+  });
+  const dinnerToken = (await dinnerUserRes.json()).token;
+  async function dinnerTurn(turnId, expectedVersion, message, convId) {
+    const res = await fetch(`${api}chat/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${dinnerToken}` },
+      body: JSON.stringify({
+        ...(convId ? { conversation_id: convId } : {}),
+        turn_id: turnId,
+        expected_turn_version: expectedVersion,
+        message,
+      }),
+    });
+    expect(res.status).toBe(200);
+    return parseSseEvents(await res.text());
+  }
+
+  const vagueEvents = await dinnerTurn("vague-dinner-1", 0, "order me something for dinner");
+  const vagueSearch = vagueEvents.find((e) => e.event_type === "snapshot" && e.payload.kind === "search");
+  expect(vagueSearch).toBeTruthy();
+  const vagueDishes = vagueSearch.payload.result.restaurants.flatMap((r) => r.dishes);
+  expect(vagueDishes.length).toBeGreaterThan(0);
+  expect(vagueDishes.every((d) => d.jain_status === true && !d.listed_allergens?.includes("peanut"))).toBe(true);
+
+  // 10. Non-matching add request ("add one jain-friendly thali under ₹350") still suggests constraint-safe dishes without mutating cart
+  const noMatchEvents = await dinnerTurn("jain-thali-1", 0, "add jain-friendly xyzthali under 350");
+  const noMatchSearch = noMatchEvents.find((e) => e.event_type === "snapshot" && e.payload.kind === "search");
+  expect(noMatchSearch).toBeTruthy();
+  const suggestedDishes = noMatchSearch.payload.result.restaurants.flatMap((r) => r.dishes);
+  expect(suggestedDishes.length).toBeGreaterThan(0);
+  expect(suggestedDishes.every(dish => dish.price < 350)).toBe(true);
+  expect(suggestedDishes.every((d) => d.jain_status === true && !d.listed_allergens?.includes("peanut"))).toBe(true);
+  expect(noMatchEvents.some((e) => e.event_type === "snapshot" && e.payload.kind === "cart" && e.payload.cart.items.length > 0)).toBe(false);
+
+  const outOfBudget = await dinnerTurn("budget", 0, "some spicy food under 1 in 30 minutes");
+  const result = outOfBudget.find(e=>e.payload.kind==="search");
+  expect(result.payload.result.restaurants).toEqual([]);
+  const venue = await dinnerTurn("venue",0,"order from Imaginary Cafe 404, any recommendation");
+  expect(venue.find(e=>e.payload.kind==="search").payload.result.restaurants).toEqual([]);
+  expect(venue.find(e=>e.event_type==="message").payload.text).toContain("Imaginary Cafe 404");
 }

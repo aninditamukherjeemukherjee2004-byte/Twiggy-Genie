@@ -31,6 +31,18 @@ export function hasAddress(profile) {
   );
 }
 
+export function typedApproval(message, latest, activeId, voice) {
+  return (
+    !voice &&
+    /^yes$/i.test(message.trim()) &&
+    Boolean(activeId) &&
+    latest?.id === activeId &&
+    !latest.pending &&
+    !latest.error &&
+    ["approval", "challenge"].includes(latest.action?.kind)
+  );
+}
+
 export function canApprove(profile, cart, preview, action, now = Date.now()) {
   return Boolean(
     hasAddress(profile) &&

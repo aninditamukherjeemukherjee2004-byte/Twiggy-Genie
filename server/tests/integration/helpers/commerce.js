@@ -1,7 +1,7 @@
 import { expect } from "vitest";
 import { commerceValidators } from "../../../src/config/contracts.js";
 import { catalogueCollections } from "../../../src/db/indexes.js";
-import { Order } from "../../../src/models/index.js";
+import { Confirmation, Order } from "../../../src/models/index.js";
 import { activeCatalogue } from "../../../src/services/catalogue/publish.js";
 import { sweepDueOrders } from "../../../src/services/workers/orders.js";
 
@@ -155,6 +155,16 @@ export async function checkCommerce(baseUrl) {
     confirmation_id: stalePreview.body.confirmation_id,
   });
   expect(stalePlace.status).toBe(409);
+
+  const expired = await req(tokenA, "POST", "orders/preview", {});
+  const confirmation_id = expired.body.confirmation_id;
+  await Confirmation.updateOne(
+    { confirmationId: confirmation_id },
+    { $set: { expiresAt: new Date(Date.now() - 1000) } }
+  );
+  const refused = await req(tokenA, "POST", "orders", { confirmation_id });
+  // MongoDB's TTL monitor can already have removed the expired record.
+  expect(["PREVIEW_EXPIRED", "CONFIRMATION_NOT_FOUND"]).toContain(refused.body.code);
 
   const preview = await req(tokenA, "POST", "orders/preview", {});
   expect(preview.status).toBe(200);

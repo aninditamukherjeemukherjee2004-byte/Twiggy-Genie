@@ -1,0 +1,671 @@
+{
+  "generated_at": "2026-12-26T06:55:19.028749+00:00",
+  "metadata": {
+    "offline": true,
+    "base_url": "http://127.0.0.1:3222",
+    "intent_count": 40
+  },
+  "counts": {
+    "attempted": 40,
+    "passed": 33,
+    "budget_substitutions": 39
+  },
+  "metrics": {
+    "task_success_rate": 0.825,
+    "provider_cost_usd": 0,
+    "constraint_violations": 0,
+    "avg_tool_calls": 2.17,
+    "median_latency_ms": 60.02,
+    "p95_latency_ms": 156.05
+  },
+  "substitutions": [
+    {
+      "intent_id": 1,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 2,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 3,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 4,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 6,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 7,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 8,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 9,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 10,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 11,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 12,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 13,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 14,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 15,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 16,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 17,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 18,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 19,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 20,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 21,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 22,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 23,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 24,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 25,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 26,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 27,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 28,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 29,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 30,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 31,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 32,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 33,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 34,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 35,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 36,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 37,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 38,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 39,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 40,
+      "substituted_budget": 1000
+    }
+  ],
+  "cases": [
+    {
+      "id": 1,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 14,
+      "tool_calls": 5,
+      "turns": 4,
+      "approvals": [
+        "approval"
+      ],
+      "orders": 1,
+      "latency_ms": 320.11
+    },
+    {
+      "id": 2,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 5,
+      "turns": 4,
+      "approvals": [
+        "approval"
+      ],
+      "orders": 1,
+      "latency_ms": 177.33
+    },
+    {
+      "id": 3,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 1,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 67.93
+    },
+    {
+      "id": 4,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 2,
+      "turns": 2,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 78.1
+    },
+    {
+      "id": 5,
+      "passed": false,
+      "violations": [],
+      "reason": "missing matching confirmed order",
+      "offered": 0,
+      "tool_calls": 1,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 54.56
+    },
+    {
+      "id": 6,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 1,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 56.85
+    },
+    {
+      "id": 7,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 54.26
+    },
+    {
+      "id": 8,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 23,
+      "tool_calls": 4,
+      "turns": 4,
+      "approvals": [
+        "approval"
+      ],
+      "orders": 1,
+      "latency_ms": 156.05
+    },
+    {
+      "id": 9,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 77.34
+    },
+    {
+      "id": 10,
+      "passed": false,
+      "violations": [],
+      "reason": "no verified alternative or allergen refusal",
+      "offered": 0,
+      "tool_calls": 2,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 93.16
+    },
+    {
+      "id": 11,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 3,
+      "turns": 2,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 95.57
+    },
+    {
+      "id": 12,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 1,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 64.92
+    },
+    {
+      "id": 13,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 80.76
+    },
+    {
+      "id": 14,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 62.81
+    },
+    {
+      "id": 15,
+      "passed": false,
+      "violations": [],
+      "reason": "missing matching confirmed order",
+      "offered": 0,
+      "tool_calls": 1,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 52.97
+    },
+    {
+      "id": 16,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 51.77
+    },
+    {
+      "id": 17,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 2,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 70.9
+    },
+    {
+      "id": 18,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 3,
+      "turns": 2,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 82.15
+    },
+    {
+      "id": 19,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 1,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 60.02
+    },
+    {
+      "id": 20,
+      "passed": false,
+      "violations": [],
+      "reason": "no matching suggestion",
+      "offered": 0,
+      "tool_calls": 2,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 71.08
+    },
+    {
+      "id": 21,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 50.24
+    },
+    {
+      "id": 22,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 20,
+      "tool_calls": 4,
+      "turns": 4,
+      "approvals": [
+        "approval"
+      ],
+      "orders": 1,
+      "latency_ms": 147.95
+    },
+    {
+      "id": 23,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 45.4
+    },
+    {
+      "id": 24,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 2,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 57.19
+    },
+    {
+      "id": 25,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 3,
+      "turns": 2,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 63.6
+    },
+    {
+      "id": 26,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 1,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 53.55
+    },
+    {
+      "id": 27,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 22,
+      "tool_calls": 2,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 48.04
+    },
+    {
+      "id": 28,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 47.96
+    },
+    {
+      "id": 29,
+      "passed": false,
+      "violations": [],
+      "reason": "missing matching confirmed order",
+      "offered": 0,
+      "tool_calls": 1,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 48.68
+    },
+    {
+      "id": 30,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 50.0
+    },
+    {
+      "id": 31,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 2,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 53.19
+    },
+    {
+      "id": 32,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 3,
+      "turns": 2,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 69.76
+    },
+    {
+      "id": 33,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 1,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 48.54
+    },
+    {
+      "id": 34,
+      "passed": false,
+      "violations": [],
+      "reason": "no matching suggestion",
+      "offered": 0,
+      "tool_calls": 2,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 54.03
+    },
+    {
+      "id": 35,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 45.35
+    },
+    {
+      "id": 36,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 4,
+      "turns": 4,
+      "approvals": [
+        "approval"
+      ],
+      "orders": 1,
+      "latency_ms": 142.34
+    },
+    {
+      "id": 37,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 43.27
+    },
+    {
+      "id": 38,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 2,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 58.8
+    },
+    {
+      "id": 39,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 3,
+      "turns": 2,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 65.31
+    },
+    {
+      "id": 40,
+      "passed": false,
+      "violations": [],
+      "reason": "no verified alternative or allergen refusal",
+      "offered": 0,
+      "tool_calls": 1,
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 46.33
+    }
+  ]
+}

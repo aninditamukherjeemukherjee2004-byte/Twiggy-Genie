@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useRef, useEffect, useCallback } f
 import { apiFetch } from "./api.js";
 import {
   canApprove,
+  typedApproval,
   hasAddress,
   nextOrderPollDelay,
   runTurn,
@@ -236,6 +237,13 @@ export function AppProvider({ children }) {
   function send(text, { voice = false, language } = {}) {
     const message = text.trim();
     if (!message) return;
+    const latest = messages.at(-1);
+    if (
+      typedApproval(message, latest, activeId, voice) &&
+      canApprove(profile, cart, latest.preview, latest.action)
+    ) {
+      return decide(latest, "accept");
+    }
     if (/^preview(\s+order)?$/i.test(message) && !hasAddress(profile)) {
       setPanel("address");
       return;

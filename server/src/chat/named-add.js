@@ -1,5 +1,5 @@
 import { Cart } from "../models/index.js";
-import { effectiveRestrictions } from "../services/commerce/pricing.js";
+import { effectiveRestrictions, intersectDiet } from "../services/commerce/pricing.js";
 import { search } from "../services/commerce/search.js";
 import { buildDishEvidence } from "../services/search/evidence.js";
 
@@ -56,20 +56,54 @@ export async function findNamedAdd(user, request, etaPolicy) {
  */
 export async function resolveAddCandidates(
   user,
-  { query, userText = "", limits = [], etaPolicy }
+  {
+    query,
+    userText = "",
+    limits = [],
+    diet: requestedDiet,
+    allergens: requestedAllergens = [],
+    etaPolicy,
+    quantity = 1,
+    maxEta,
+    minSpice,
+  }
 ) {
   const needle = String(query ?? "").trim();
   if (!needle) return [];
 
   const cart = await Cart.findOne({ userId: user._id });
-  const { diet, allergens } = effectiveRestrictions(user, cart?.constraints);
-  const unitLimit = limits.find((limit) => limit.scope === "unit" && typeof limit.amount === "number");
+  const effective = effectiveRestrictions(user, cart?.constraints);
+  const diet = intersectDiet(effective.diet, requestedDiet);
+  const allergens = [
+    ...new Set([
+      ...effective.allergens,
+      ...requestedAllergens.map((a) => String(a).toLowerCase().trim()).filter(Boolean),
+    ]),
+  ];
+  const mergedLimits = [
+    ...effective.limits,
+    ...limits
+      .filter((limit) => typeof limit?.amount === "number")
+      .map((limit) => ({
+        amountPaise: Math.round(limit.amount * 100),
+        comparison: limit.comparison ?? "lte",
+        scope: limit.scope ?? "unit",
+        ...(limit.diners !== undefined ? { diners: limit.diners } : {}),
+      })),
+  ];
+  const unitLimit = limits.find(
+    (limit) => limit.scope === "unit" && typeof limit.amount === "number"
+  );
   const result = await search(
     user,
     {
       q: needle,
+      quantity,
+      maxEta,
+      minSpice,
       diet,
       allergens,
+      limits: mergedLimits,
       ...(unitLimit ? { maxPrice: unitLimit.amount } : {}),
     },
     "dishes",
@@ -77,7 +111,7 @@ export async function resolveAddCandidates(
   );
 
   let candidates = result.dishes;
-  if (unitLimit) {
+  if (unitLimit && unitLimit.comparison === "lte") {
     const exactPrice = candidates.filter((dish) => dish.price === unitLimit.amount);
     if (exactPrice.length) {
       candidates = exactPrice;
@@ -92,6 +126,15 @@ export async function resolveAddCandidates(
     });
     if (restaurantMatched.length) {
       candidates = restaurantMatched;
+    }
+  }
+
+  if (cart?.restaurantId && cart.items?.length) {
+    const sameCartRestaurant = candidates.filter(
+      (dish) => dish.restaurant_id === cart.restaurantId
+    );
+    if (sameCartRestaurant.length) {
+      candidates = sameCartRestaurant;
     }
   }
 

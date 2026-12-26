@@ -51,6 +51,7 @@ export function createApp(settings) {
       .status(ready ? 200 : 503)
       .json({
         status: ready ? "ok" : "unavailable",
+        offline: !settings.AI_SERVICE_URL && !settings.QDRANT_URL,
         database: connected ? "connected" : "unavailable",
       });
   });

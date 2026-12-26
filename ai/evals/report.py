@@ -18,11 +18,9 @@ def summarize_results(
     substitutions: list[dict[str, Any]],
     metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Compute required evaluation metrics with raw and feasibility-adjusted denominators."""
+    """Keep all attempts in the denominator, including infeasible requests."""
     attempted = len(results)
     passed = sum(1 for r in results if r["passed"])
-    feasible_cases = [r for r in results if r.get("feasible_count", 0) > 0]
-    feasible_passed = sum(1 for r in feasible_cases if r["passed"])
     violations = sum(len(r.get("violations", [])) for r in results)
     tool_calls = [r.get("tool_calls", 0) for r in results]
     latencies = [r.get("latency_ms", 0.0) for r in results]
@@ -33,15 +31,11 @@ def summarize_results(
         "counts": {
             "attempted": attempted,
             "passed": passed,
-            "feasible_attempted": len(feasible_cases),
-            "feasible_passed": feasible_passed,
             "budget_substitutions": len(substitutions),
         },
         "metrics": {
             "task_success_rate": round(passed / attempted, 4) if attempted else 0.0,
-            "feasible_task_success_rate": (
-                round(feasible_passed / len(feasible_cases), 4) if feasible_cases else 0.0
-            ),
+            "provider_cost_usd": 0 if (metadata or {}).get("offline") else None,
             "constraint_violations": violations,
             "avg_tool_calls": round(sum(tool_calls) / attempted, 2) if attempted else 0.0,
             "median_latency_ms": percentile(latencies, 50),
@@ -60,14 +54,21 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
         "# Twiggy Genie Evaluation Report",
         "",
         f"- **Generated:** {summary['generated_at']}",
-        f"- **Attempted:** {c['attempted']} (Feasible: {c['feasible_attempted']})",
+        f"- **Attempted:** {c['attempted']}",
+        f"- **Provider cost:** {'USD 0 (offline)' if m['provider_cost_usd'] == 0 else 'Unavailable'}",
         f"- **Task Success:** {c['passed']}/{c['attempted']} ({m['task_success_rate'] * 100:.1f}%)",
-        f"- **Feasible Task Success:** {c['feasible_passed']}/{c['feasible_attempted']} ({m['feasible_task_success_rate'] * 100:.1f}%)",
         f"- **Constraint Violations:** {m['constraint_violations']}",
         f"- **Average Tool Calls:** {m['avg_tool_calls']}",
         f"- **Latency (p50 / p95):** {m['median_latency_ms']} ms / {m['p95_latency_ms']} ms",
         f"- **Budget Substitutions Logged:** {c['budget_substitutions']}",
     ]
+    if summary["metadata"].get("live_groq"):
+        live = sum(any(t["source"] == "groq" for t in r["interpretation"]) for r in summary["cases"])
+        lines.extend([
+            f"- Cases with Groq interpretation: {live}/{c['attempted']}",
+            f"- Additional attempts: {summary['metadata']['retry_count']}",
+            "- Latency and tool counts use the final attempt per case, excluding pacing and retry delays.",
+        ])
     return "\n".join(lines) + "\n"
 
 

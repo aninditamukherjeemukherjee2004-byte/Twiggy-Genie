@@ -48,6 +48,9 @@ function Dish({ dish, context, selected }) {
         </h4>
         <div className="dish-meta">
           <b>{money(dish.price)}</b>
+          <span className="dish-id" title="Dish ID">
+            {dish.dish_id}
+          </span>
           <span>
             {dish.diet_class === "egg" ? "Egg" : (diets[dish.diet_class] ?? dish.diet_class)}
           </span>

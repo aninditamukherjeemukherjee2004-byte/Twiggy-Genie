@@ -57,6 +57,10 @@ export async function checkMcp(baseUrl) {
 
   try {
     const { tools } = await clientA.listTools();
+    for (const tool of tools) {
+      expect(tool.outputSchema, tool.name).toMatchObject({ type: "object" });
+      expect(Object.keys(tool.outputSchema.properties).length).toBeGreaterThan(0);
+    }
     const names = new Set(tools.map((t) => t.name));
     for (const required of [
       "search_restaurants",
@@ -86,6 +90,31 @@ export async function checkMcp(baseUrl) {
     expect(searchRes.structuredContent.restaurants.length).toBeGreaterThan(0);
 
     const firstRest = searchRes.structuredContent.restaurants[0];
+    // Even when no cuisine matches, never relax the user's caps or silently change venues.
+    for (const filters of [
+      { restaurant_name: "A venue absent from this release" },
+      { cuisine: "Unavailable cuisine", max_price: 1 },
+      { cuisine: "Unavailable cuisine", max_eta: 0 },
+      { quantity: 100 },
+    ]) {
+      const result = await clientA.callTool({
+        name: "search_restaurants",
+        arguments: { ...filters, purpose: "browse" },
+      });
+      expect(result.isError).not.toBe(true);
+      expect(result.structuredContent.restaurants).toEqual([]);
+    }
+    const alternatives = await clientA.callTool({
+      name: "search_restaurants",
+      arguments: {
+        purpose: "browse",
+        cuisine: "Unavailable cuisine",
+        order_limit: { scope: "order", comparison: "lt", amount: 300 },
+      },
+    });
+    const dishes = alternatives.structuredContent.restaurants.flatMap((r) => r.dishes);
+    expect(dishes.length).toBeGreaterThan(0);
+    expect(dishes.every((d) => d.price < 300 && d.diet_class === "veg")).toBe(true);
     const menuRes = await clientA.callTool({
       name: "get_menu",
       arguments: { restaurant_id: firstRest.restaurant_id },

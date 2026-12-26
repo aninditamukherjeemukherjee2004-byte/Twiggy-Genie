@@ -6,7 +6,12 @@ import { localize } from "./language.js";
  */
 export async function handleDecision({ conversation, decision, mcpClient, emit, language }) {
   const pending = conversation.pendingAction;
-  if (!pending || pending.pendingActionId !== decision.pending_action_id) {
+  if (
+    !pending ||
+    !["approval", "challenge"].includes(pending.type) ||
+    pending.pendingActionId !== decision.pending_action_id ||
+    decision.expected_turn_version !== conversation.turnVersion - 1
+  ) {
     emit("error", {
       code: "INVALID_PENDING_ACTION",
       safe_message: localize(
@@ -25,8 +30,8 @@ export async function handleDecision({ conversation, decision, mcpClient, emit, 
     emit("message", {
       text: localize(
         language,
-        "No worries — I didn't place the order. Your cart is still right there whenever you want to tweak it!",
-        "कोई बात नहीं — order place नहीं किया। आपका cart अभी भी तैयार है, आप कभी भी बदलाव कर सकते हैं।"
+        "No worries at all! I didn't place the order — your cart is cozy and waiting whenever you want to tweak it.",
+        "कोई बात नहीं जी! मैंने order place नहीं किया — आपका cart बिल्कुल safe है, जब चाहें बदल सकते हैं।"
       ),
       grounded: true,
     });
@@ -83,8 +88,8 @@ export async function handleDecision({ conversation, decision, mcpClient, emit, 
     emit("message", {
       text: localize(
         language,
-        `This order totals INR ${body.amount}, which exceeds the high-value threshold. Please confirm again to place it.`,
-        `Order का total ${body.amount} रुपये है। Order place करने के लिए एक बार फिर confirm करें।`
+        `Ooh, quick heads-up! Your order totals ₹${body.amount}, which goes over ₹2,000. Are you sure you'd like to go ahead and place it? Just confirm once more and I'll send it right over!`,
+        `अरे वाह, एक छोटा-सा heads-up! आपके order का total ₹${body.amount} है, जो ₹2,000 से ज़्यादा है। क्या आप पक्का इसे place करना चाहते हैं? एक बार फिर confirm कर दीजिए!`
       ),
       grounded: true,
     });
@@ -96,8 +101,8 @@ export async function handleDecision({ conversation, decision, mcpClient, emit, 
   emit("message", {
     text: localize(
       language,
-      `Your order is placed! Total is ₹${body.total} with an estimated delivery of ~${body.eta_minutes} min — you can follow every step live below.`,
-      `आपका order place हो गया है! Total ₹${body.total} है और delivery लगभग ${body.eta_minutes} मिनट में हो जाएगी।`
+      `Woohoo, your order is officially placed! Total is ₹${body.total} and it should arrive in ~${body.eta_minutes} min — you can follow every step live right below!`,
+      `Yay, आपका order place हो गया है! Total ₹${body.total} है और delivery लगभग ${body.eta_minutes} मिनट में हो जाएगी — आप नीचे live track कर सकते हैं!`
     ),
     grounded: true,
   });

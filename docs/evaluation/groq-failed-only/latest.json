@@ -1,0 +1,304 @@
+{
+  "generated_at": "2026-12-26T13:52:48.055532+00:00",
+  "metadata": {
+    "offline": false,
+    "live_groq": true,
+    "base_url": "http://127.0.0.1:3235",
+    "intent_count": 9,
+    "selected_ids": [
+      1,
+      5,
+      10,
+      15,
+      17,
+      20,
+      29,
+      34,
+      36
+    ],
+    "interval_seconds": 6.5,
+    "retry_count": 0
+  },
+  "counts": {
+    "attempted": 9,
+    "passed": 2,
+    "budget_substitutions": 8
+  },
+  "metrics": {
+    "task_success_rate": 0.2222,
+    "provider_cost_usd": null,
+    "constraint_violations": 1,
+    "avg_tool_calls": 2.11,
+    "median_latency_ms": 1224.81,
+    "p95_latency_ms": 3070.37
+  },
+  "substitutions": [
+    {
+      "intent_id": 1,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 10,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 15,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 17,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 20,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 29,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 34,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 36,
+      "substituted_budget": 1000
+    }
+  ],
+  "cases": [
+    {
+      "id": 1,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 14,
+      "tool_calls": 5,
+      "interpretation": [
+        {
+          "source": "groq",
+          "action": "search"
+        }
+      ],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue",
+        "controller",
+        "controller",
+        "controller"
+      ],
+      "suggestion_modes": [],
+      "turns": 4,
+      "approvals": [
+        "approval"
+      ],
+      "orders": 1,
+      "latency_ms": 3070.37
+    },
+    {
+      "id": 5,
+      "passed": false,
+      "violations": [],
+      "reason": "missing matching confirmed order",
+      "offered": 25,
+      "tool_calls": 2,
+      "interpretation": [
+        {
+          "source": "groq",
+          "action": "add"
+        }
+      ],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "relaxed_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 937.65
+    },
+    {
+      "id": 10,
+      "passed": false,
+      "violations": [],
+      "reason": "no verified alternative or allergen refusal",
+      "offered": 25,
+      "tool_calls": 2,
+      "interpretation": [
+        {
+          "source": "groq",
+          "action": "search"
+        }
+      ],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "relaxed_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 1223.93
+    },
+    {
+      "id": 15,
+      "passed": false,
+      "violations": [],
+      "reason": "missing matching confirmed order",
+      "offered": 25,
+      "tool_calls": 1,
+      "interpretation": [
+        {
+          "source": "groq",
+          "action": "add"
+        }
+      ],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "similar_within_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 1035.45
+    },
+    {
+      "id": 17,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "interpretation": [
+        {
+          "source": "groq",
+          "action": "search"
+        }
+      ],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "relaxed_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 1118.19
+    },
+    {
+      "id": 20,
+      "passed": false,
+      "violations": [],
+      "reason": "no matching suggestion",
+      "offered": 21,
+      "tool_calls": 1,
+      "interpretation": [
+        {
+          "source": "groq",
+          "action": "search"
+        }
+      ],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "generator"
+      ],
+      "suggestion_modes": [],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 3011.6
+    },
+    {
+      "id": 29,
+      "passed": false,
+      "violations": [],
+      "reason": "missing matching confirmed order",
+      "offered": 25,
+      "tool_calls": 1,
+      "interpretation": [
+        {
+          "source": "groq",
+          "action": "search"
+        }
+      ],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "similar_within_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 1240.46
+    },
+    {
+      "id": 34,
+      "passed": false,
+      "violations": [
+        "max_total_exceeded"
+      ],
+      "reason": "max_total_exceeded",
+      "offered": 25,
+      "tool_calls": 1,
+      "interpretation": [
+        {
+          "source": "groq",
+          "action": "search"
+        }
+      ],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "relaxed_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 1224.81
+    },
+    {
+      "id": 36,
+      "passed": false,
+      "violations": [],
+      "reason": "live interpretation unavailable",
+      "offered": 25,
+      "tool_calls": 4,
+      "interpretation": [
+        {
+          "source": "fallback",
+          "status": 429,
+          "action": "search",
+          "retryAfter": 864
+        }
+      ],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue",
+        "controller",
+        "controller",
+        "controller"
+      ],
+      "suggestion_modes": [],
+      "turns": 4,
+      "approvals": [
+        "approval"
+      ],
+      "orders": 1,
+      "latency_ms": 1306.96
+    }
+  ]
+}

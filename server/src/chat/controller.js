@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { catalogueCollections } from "../db/indexes.js";
 import { createMcpServer } from "../mcp/tools.js";
 import { activeCatalogue } from "../services/catalogue/publish.js";
+import { viewCart } from "../services/commerce/draft.js";
 import { listOrders } from "../services/commerce/lifecycle.js";
 import {
   deterministicEvidenceSummary,
@@ -50,9 +51,10 @@ function fallbackInterpret(userText, language) {
       unresolved_terms: [],
     };
   }
-  const trackMatch = /^(?:track(?:\s+(?:my\s+)?order)?|where\s+is\s+my\s+order)(?:\s+#?([A-Za-z0-9_-]+))?$/i.exec(
-    text
-  );
+  const trackMatch =
+    /^(?:track(?:\s+(?:my\s+)?order)?|where\s+is\s+my\s+order)(?:\s+#?([A-Za-z0-9_-]+))?$/i.exec(
+      text
+    );
   if (trackMatch) {
     const ref = trackMatch[1];
     return {
@@ -115,15 +117,84 @@ function fallbackInterpret(userText, language) {
           .replace(/\s+/g, " ")
           .trim()
       : text;
+  if (language === "hinglish") return { action: "search", positive_query: query || text };
+  // Offline discovery only. Never infer a write from an approximate phrase.
+  const allergens = [];
+  const eta = text.match(ETA_TERM_RE);
+  let terms = query.replace(ETA_TERM_RE, " ");
+  const price = terms.match(PRICE_TERM_RE);
+  const diet = terms.match(/\b(non[- ]?veg(?:etarian)?|veg(?:etarian)?|jain|eggetarian)\b/i);
+  const spicy = /\bspicy\b/i.test(text) && !/\b(?:less|not|non|no|avoid)[ -]+spicy\b/i.test(text);
+  terms = terms
+    .replace(PRICE_TERM_RE, " ")
+    .replace(diet?.[0] ?? "", " ")
+    .replace(
+      /\b(?:without|no|allergic to|exclude)\s+(tree nuts?|[\w-]+)|\b([\w]+)[ -]free\b/gi,
+      (_, a, b) => {
+        allergens.push(a || b);
+        return " ";
+      }
+    )
+    .replace(
+      /\b(?:i|am|me|want|like|please|show|find|get|order|a|an|the|that|arrives?|in|something|anything|nice|food|lunch|dinner|breakfast|light|spicy|for (?:two|three|four))\b/gi,
+      " "
+    )
+    .replace(/[,!.?]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!terms && !diet && !price && !eta && !allergens.length && !spicy) {
+    const vagueFoodRequest =
+      /\b(?:order|eat|hungry|crav(?:e|ing)|dinner|lunch|breakfast|brunch|snack|snacks|supper|meal|food|dish|dishes|surprise|suggest|recommend|something|anything|khana|khaana|khilao|bhook|bhookh)\b/i.test(
+        text
+      );
+    return vagueFoodRequest ? { action: "search" } : { action: "clarify" };
+  }
   return {
     action: "search",
-    positive_query: query || text,
-    evidence_spans: [{ field: "positive_query", text }],
-    unresolved_terms: [],
+    positive_query: terms || undefined,
+    dietary_additions: diet
+      ? [
+          diet[0]
+            .toLowerCase()
+            .replace(/[- ]|etarian$/g, "")
+            .replace(/^egg$/, "eggetarian"),
+        ]
+      : [],
+    allergen_mentions: allergens,
+    ...(spicy ? { min_spice: 3 } : {}),
+    ...(eta ? { max_eta: Number(eta[1]) } : {}),
+    limits: price
+      ? [{ scope: "order", comparison: price[1] ? "lt" : "lte", amount: Number(price[3]) }]
+      : [],
   };
 }
 
 async function interpretTurn(userText, context, settings, language) {
+  const text = userText.trim();
+  if (/^(?:preview(?: order)?|view cart|yes|confirm|haan|हाँ)$/i.test(text)) {
+    return fallbackInterpret(text, language);
+  }
+  const edit =
+    /^(?:make|change|set)\s+(?:it|that|the quantity)\s+(?:to\s+)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten)[.!]?$/i.exec(
+      text
+    );
+  if (edit) {
+    const words = "zero one two three four five six seven eight nine ten".split(" ");
+    const quantity = /^\d+$/.test(edit[1]) ? Number(edit[1]) : words.indexOf(edit[1].toLowerCase());
+    return quantity > 0
+      ? { action: "update", quantity_operation: "set", quantity }
+      : { action: "clarify" };
+  }
+  const swap =
+    /^(?:swap|replace|change)\s+(?:the\s+)?([\w -]+?)\s+(?:for|with|to)\s+(?:(?:something|anything|a dish)\s+)?(less spicy|milder|kam teekha|D\d+)(?:[.!])?$/i.exec(
+      text
+    );
+  if (swap)
+    return {
+      action: "replace",
+      target_reference: /^(it|that)$/i.test(swap[1]) ? "" : swap[1],
+      positive_query: swap[2],
+    };
   const directAdd = /^add\s+(D\d+)(?:\s+x?(\d+))?(?:\s+to\s+(?:the\s+)?cart)?[.!]?$/iu.exec(
     userText.trim()
   );
@@ -137,39 +208,34 @@ async function interpretTurn(userText, context, settings, language) {
   if (!settings.AI_SERVICE_URL) {
     return fallbackInterpret(userText, language);
   }
-
-  const res = await fetch(`${settings.AI_SERVICE_URL}/interpret`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ user_text: userText, context }),
-    signal: AbortSignal.timeout(settings.operations.retry.read.deadline_ms),
-  });
-  if (!res.ok) {
-    if (language === "hinglish" && res.status === 429) return fallbackInterpret(userText, language);
-    throw Object.assign(new Error("Could not interpret request clearly"), {
-      status: 422,
-      code: "INTERPRETATION_FAILED",
-      recoveryAction: "Rephrase your request with clear dish or action details.",
-    });
-  }
-  const data = await res.json();
-  return data.intent;
+  return workerIntent(userText, context, settings, language);
 }
 
-function catalogueSummary(evidence, language) {
-  const summary = deterministicEvidenceSummary(evidence);
-  if (language !== "hinglish") return summary;
-  const options = evidence.filter((dish) =>
-    summary.selected_evidence_ids.includes(dish.evidence_id)
-  );
-  return {
-    ...summary,
-    summary: options.length
-      ? "ये options match हुए। " +
-        options.map((dish) => `${dish.display_name}, ${dish.price} रुपये`).join(". ") +
-        "।"
-      : "आपकी preferences से कोई dish match नहीं हुई।",
-  };
+async function workerIntent(userText, context, settings, language) {
+  try {
+    const res = await fetch(`${settings.AI_SERVICE_URL}/interpret`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_text: userText, context }),
+      signal: AbortSignal.timeout(settings.operations.retry.read.deadline_ms),
+    });
+    if (!res.ok) {
+      return {
+        ...fallbackInterpret(userText, language),
+        source: "fallback",
+        status: res.status,
+        retryAfter: Number(res.headers.get("Retry-After")) || undefined,
+      };
+    }
+    const data = await res.json();
+    return { ...data.intent, source: "groq" };
+  } catch {
+    return { ...fallbackInterpret(userText, language), source: "fallback", status: 0 };
+  }
+}
+
+function catalogueSummary(evidence, language, suggestionContext = null) {
+  return deterministicEvidenceSummary(evidence, suggestionContext, language);
 }
 
 function formatAllergenLabel(label) {
@@ -190,38 +256,43 @@ function allergenExclusionSummary(query, exclusions, evidence, language) {
       ? `इसके allergen details listed नहीं हैं और आपकी ${allergenList} allergy active है (safety first!)`
       : `आपकी ${allergenList} allergy की वजह से मैंने इसे skip किया है (safety first!)`;
     return options
-      ? `Oops, ${dishLabel} choice तो बढ़िया है! लेकिन ${reason}। इसकी जगह ये safe options देखिए: ${options}।`
-      : `Oops, ${dishLabel} choice तो बढ़िया है! लेकिन ${reason}। कोई और dish बताइए, मैं safe options ढूँढ दूँगा।`;
+      ? `Aww, ${dishLabel} choice तो सुपर बढ़िया है! लेकिन ${reason}। आपकी safety सबसे ज़रूरी है — इसकी जगह ये filtered options देखिए: ${options}।`
+      : `Aww, ${dishLabel} choice तो सुपर बढ़िया है! लेकिन ${reason}। कोई और craving बताइए, मैं matching options ढूँढ दूँगा!`;
   }
 
   const reason = exclusions.unknown_coverage
     ? `its allergen details aren't listed and you have an active ${allergenList} allergy (safety first!)`
     : `it conflicts with your ${allergenList} allergy (safety first!)`;
   return options
-    ? `Oops, great taste in ${dishLabel}! I left it out because ${reason}. Here are some tasty safe alternatives instead: ${options}.`
-    : `Oops, great taste in ${dishLabel}! I had to skip it because ${reason}. Try another dish and I'll find safe options for you.`;
+    ? `Aww, great taste in ${dishLabel}! I left it out because ${reason}. Based on menu labels, alternatives include ${options}.`
+    : `Aww, great taste in ${dishLabel}! I had to skip it because ${reason}. Tell me another craving and I'll hunt down other options for you!`;
 }
 
-async function generateSummary(query, evidence, settings, language) {
+async function generateSummary(query, evidence, settings, language, suggestionContext = null) {
   if (!settings.AI_SERVICE_URL) {
-    return catalogueSummary(evidence, language);
+    return catalogueSummary(evidence, language, suggestionContext);
   }
   try {
     const res = await fetch(`${settings.AI_SERVICE_URL}/generate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query: query.slice(0, 500), evidence, language }),
+      body: JSON.stringify({
+        query: query.slice(0, 500),
+        evidence: evidence.slice(0, 5),
+        language,
+        ...(suggestionContext ? { suggestion_context: suggestionContext } : {}),
+      }),
       signal: AbortSignal.timeout(settings.operations.retry.read.deadline_ms),
     });
     if (!res.ok) {
-      return catalogueSummary(evidence, language);
+      return catalogueSummary(evidence, language, suggestionContext);
     }
     const reply = await res.json();
     return reply.fallback
-      ? catalogueSummary(evidence, language)
-      : validateGeneratedSummary(reply, evidence);
+      ? catalogueSummary(evidence, language, suggestionContext)
+      : validateGeneratedSummary(reply, evidence, suggestionContext, language);
   } catch {
-    return catalogueSummary(evidence, language);
+    return catalogueSummary(evidence, language, suggestionContext);
   }
 }
 
@@ -232,9 +303,109 @@ const ETA_TERM_RE =
 const PRICE_TERM_RE =
   /(?:(less\s+than|below|under)|(up\s*to|at\s*most|within|<=?))\s*(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d{1,2})?)/i;
 
+// Preserve explicit user constraints even if the model treats a discovery request as ambiguous.
+export function normalizeDiscovery(raw, message, hasCartItems) {
+  const intent = { ...raw };
+  if (!["search", "browse", "clarify", "add", "menu", "set_constraints"].includes(intent.action))
+    return intent;
+  const restaurantPref = intent.preference_changes?.find(
+    (p) => p.attribute === "restaurant"
+  )?.value;
+  const venue = message.match(/\bfrom\s+([^,!?]+?)(?:,|$)/i)?.[1]?.trim() || restaurantPref;
+  if (venue && (restaurantPref || /\d$/.test(venue))) {
+    intent.action = "search";
+    intent.restaurant_name = venue;
+    if (!/\b(?:without|exclude|avoid|no|bina|allerg\w*)\b/i.test(message)) {
+      intent.unresolved_terms = [];
+    }
+  }
+
+  const explicitPrice = PRICE_TERM_RE.exec(message.replace(ETA_TERM_RE, " "));
+  const explicitEta = ETA_TERM_RE.exec(message);
+  const spicy =
+    /\bspicy\b/i.test(message) && !/\b(?:less|not|non|no|avoid|mildly)[ -]+spicy\b/i.test(message);
+  const meal = /\b(?:food|meal|lunch|dinner|breakfast|options|dishes)\b/i.test(message);
+  if (
+    intent.action === "menu" &&
+    ((!intent.target_reference && !intent.positive_query) || (!/\bmenu\b/i.test(message) && meal))
+  )
+    intent.action = "search";
+  if (intent.action === "set_constraints" && !hasCartItems && meal) intent.action = "search";
+  if (
+    intent.action === "clarify" &&
+    !intent.unresolved_terms?.length &&
+    (explicitPrice ||
+      explicitEta ||
+      spicy ||
+      meal ||
+      intent.limits?.length ||
+      intent.allergen_mentions?.length ||
+      intent.dietary_additions?.length)
+  ) {
+    intent.action = "search";
+  }
+  if (!["add", "search", "browse"].includes(intent.action)) return intent;
+
+  const servings = message.match(
+    /^(.+?)\s+for\s+(one|two|three|four|five|six|seven|eight|nine|ten)(?:\s+people)?[.!]?$/i
+  );
+  if (
+    !hasCartItems &&
+    servings &&
+    !intent.restaurant_name &&
+    !/^(?:add|order|remove|swap|set|change)\b/i.test(message) &&
+    !/\b(?:under|without|allerg\w*|no|avoid|exclude|bina|below|within|budget|price|rs|inr)\b|₹/i.test(
+      message
+    )
+  ) {
+    intent.action = "search";
+    intent.positive_query = servings[1].trim();
+    intent.quantity = "zero one two three four five six seven eight nine ten"
+      .split(" ")
+      .indexOf(servings[2].toLowerCase());
+    intent.limits = intent.limits?.filter((limit) => limit.amount !== intent.quantity);
+  }
+  const requestedCount = message.match(/^\s*(?:add|order|get me)\s+(\d+)\s+(?!minutes?\b)/i);
+  if (requestedCount) {
+    intent.quantity = Number(requestedCount[1]);
+    if (!intent.positive_query && !intent.target_reference) {
+      intent.action = "search";
+      intent.positive_query = message
+        .slice(requestedCount[0].length)
+        .split(/\s+for\s+/i)[0]
+        .trim();
+    }
+  }
+  if (explicitPrice) {
+    const amount = Number(explicitPrice[3]);
+    const limits = intent.limits ?? [];
+    if (!limits.some((limit) => limit.amount === amount)) {
+      intent.limits = [
+        { amount, comparison: explicitPrice[1] ? "lt" : "lte", scope: "order" },
+        ...limits,
+      ];
+    } else if (explicitPrice[1]) {
+      intent.limits = limits.map((limit) =>
+        limit.amount === amount ? { ...limit, comparison: "lt" } : limit
+      );
+    }
+  }
+  if (explicitEta) intent.max_eta = Number(explicitEta[1]);
+  if (spicy) {
+    intent.min_spice = 3;
+    if (/^(?:something\s+)?spicy(?:\s+food)?$/i.test(intent.positive_query))
+      delete intent.positive_query;
+  }
+  return intent;
+}
+
 async function reconcileSupportedFilters(intent, userText) {
   const unresolved = Array.isArray(intent.unresolved_terms) ? intent.unresolved_terms : [];
-  if (!unresolved.length) return intent;
+  const cuisineRequest =
+    /^(?:show me |find |get me |i want )?([\p{L} -]+?)\s+(?:food|cuisine|dishes)\b/iu.exec(
+      userText.trim()
+    );
+  if (!unresolved.length && !cuisineRequest) return intent;
 
   const prefs = Array.isArray(intent.preference_changes) ? [...intent.preference_changes] : [];
   const limits = Array.isArray(intent.limits) ? [...intent.limits] : [];
@@ -251,6 +422,23 @@ async function reconcileSupportedFilters(intent, userText) {
     return cuisines;
   }
 
+  if (
+    cuisineRequest &&
+    ["search", "browse", "add", "clarify", "set_constraints"].includes(intent.action)
+  ) {
+    const cuisine = (await getCuisines()).find(
+      (c) => c.toLowerCase() === cuisineRequest[1].trim().toLowerCase()
+    );
+    if (cuisine) {
+      prefs.push({ attribute: "cuisine", value: cuisine });
+      if (
+        !intent.positive_query ||
+        intent.positive_query.toLowerCase() === cuisineRequest[0].toLowerCase()
+      ) {
+        intent = { ...intent, action: "search", positive_query: undefined };
+      }
+    }
+  }
   const remaining = [];
   for (const raw of unresolved) {
     const term = String(raw ?? "").trim();
@@ -325,6 +513,81 @@ async function reconcileSupportedFilters(intent, userText) {
   };
 }
 
+const ANAPHORIC_CART_REF_RE =
+  /^(?:(?:the|my)\s+)?(?:it|that|this|same|previous|last|order|item|dish|one|that one|this one|last one|previous one|same one|(?:previous|last|recent)\s+(?:main\s+)?(?:order|item|dish|one)|pich+la(?:\s+(?:item|order|dish))?|wo\s+wala|wahi)$/i;
+
+const ORDINAL_MAP = [
+  [/\b(?:first|1st|pehla|pehli)\b/i, 0],
+  [/\b(?:second|2nd|doosra|dusra|doosri|dusri)\b/i, 1],
+  [/\b(?:third|3rd|teesra|tisra|teesri|tisri)\b/i, 2],
+  [/\b(?:fourth|4th|chautha|chauthi)\b/i, 3],
+  [/\b(?:fifth|5th|paanchva|panchva|paanchwa)\b/i, 4],
+  [/\b(?:sixth|6th)\b/i, 5],
+];
+
+export function parseCartOrdinalIndex(ref) {
+  const cleanRef = String(ref ?? "")
+    .trim()
+    .toLowerCase();
+  if (!cleanRef) return null;
+  for (const [pattern, index] of ORDINAL_MAP) {
+    if (pattern.test(cleanRef)) return index;
+  }
+  return null;
+}
+
+export function matchCartItems(items, ref, lastCartItemId = null) {
+  if (!items?.length) return [];
+  const cleanRef = String(ref ?? "")
+    .trim()
+    .toLowerCase();
+  if (!cleanRef || ANAPHORIC_CART_REF_RE.test(cleanRef)) {
+    if (lastCartItemId) {
+      const last = items.find(
+        (item) => item.dish_id.toLowerCase() === lastCartItemId.toLowerCase()
+      );
+      if (last) return [last];
+    }
+    return [items[items.length - 1]];
+  }
+  const ordinalIdx = parseCartOrdinalIndex(cleanRef);
+  if (ordinalIdx !== null) {
+    return ordinalIdx < items.length ? [items[ordinalIdx]] : [];
+  }
+  const exact = items.filter(
+    (item) =>
+      item.dish_id.toLowerCase() === cleanRef ||
+      item.name.toLowerCase() === cleanRef ||
+      item.name.toLowerCase().replace(/\s+\([^)]*\)$/, "") === cleanRef
+  );
+  if (exact.length) return exact;
+
+  const substr = items.filter((item) => {
+    const lowerName = item.name.toLowerCase();
+    const baseName = lowerName.replace(/\s+\([^)]*\)$/, "").trim();
+    return lowerName.includes(cleanRef) || (baseName.length > 2 && cleanRef.includes(baseName));
+  });
+  if (substr.length) return substr;
+
+  const refTokens = cleanRef.split(/[^\p{L}\p{N}]+/u).filter((t) => t.length > 2);
+  if (!refTokens.length) return [];
+  return items.filter((item) => {
+    const nameTokens = item.name.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+    return refTokens.every((rt) => nameTokens.some((nt) => nt === rt || nt.startsWith(rt)));
+  });
+}
+
+export function computeNextQuantity(currentQuantity, quantityOperation, quantity) {
+  const delta = quantity ?? 1;
+  if (quantityOperation === "increment") {
+    return currentQuantity + delta;
+  }
+  if (quantityOperation === "decrement") {
+    return currentQuantity - delta;
+  }
+  return quantity ?? currentQuantity;
+}
+
 /**
  * Execute an interpreted user message turn through MCP tools and emit SSE events.
  */
@@ -350,6 +613,14 @@ export async function handleMessageTurn({
     return res;
   }
 
+  function rememberCartDish(dishId) {
+    if (!dishId) return;
+    conversation.selectedEntityIds = [
+      dishId,
+      ...(conversation.selectedEntityIds ?? []).filter((id) => id !== dishId),
+    ].slice(0, 10);
+  }
+
   async function addDish(dishId, quantity, restaurantId) {
     const result = await callMcp("add_to_cart", {
       dish_id: dishId,
@@ -362,15 +633,133 @@ export async function handleMessageTurn({
       return;
     }
     const cart = result.structuredContent;
+    rememberCartDish(dishId);
     emit("snapshot", { kind: "cart", cart }, cart.cart_version);
     const totalCount = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+    const highValueLimit = (settings.competition?.high_value?.amount_paise ?? 200_000) / 100;
+    const highValueNote =
+      cart.total > highValueLimit
+        ? localize(
+            language,
+            ` Quick heads-up: your cart is over ₹${highValueLimit.toLocaleString("en-IN")}, so I'll ask for one extra confirm before placing it!`,
+            ` छोटा-सा heads-up: आपका cart ₹${highValueLimit.toLocaleString("en-IN")} से ज़्यादा है, order place करने से पहले एक बार फिर confirm पूछूँगा!`
+          )
+        : "";
     emit("message", {
       text: localize(
         language,
-        `Added to your cart! You now have ${totalCount} ${totalCount === 1 ? "item" : "items"} totaling ₹${cart.total}. Want to add anything else, or ready to check out?`,
-        `Cart में add हो गया! अब ${totalCount} item(s) हैं और total ₹${cart.total} है। कुछ और जोड़ना है या checkout करें?`
+        `Yay, added to your cart! You now have ${totalCount} ${totalCount === 1 ? "item" : "items"} totaling ₹${cart.total}.${highValueNote} Want to add anything else, or ready to check out?`,
+        `Yay, cart में add हो गया! अब ${totalCount} item(s) हैं और total ₹${cart.total} है।${highValueNote} कुछ और जोड़ना है या checkout करें?`
       ),
       grounded: true,
+    });
+  }
+
+  async function runSearchAndEmit({
+    searchArgs,
+    requestedQuery,
+    fallbackModeOverride = null,
+    isVagueQuery = false,
+  }) {
+    const sRes = await callMcp("search_restaurants", searchArgs);
+    if (sRes.isError) {
+      emit("error", sRes.structuredContent);
+      return;
+    }
+    const evidence = sRes.structuredContent.restaurants.flatMap((r) => r.dishes);
+    const exclusions = sRes.structuredContent.allergen_exclusions;
+    conversation.selectedEntityIds = evidence.slice(0, 10).map((d) => d.dish_id);
+
+    const serverSuggestion = sRes.structuredContent.suggestion_context;
+    let suggestionContext = null;
+    if (fallbackModeOverride) {
+      suggestionContext = {
+        mode:
+          serverSuggestion?.mode === "relaxed_filters"
+            ? "add_relaxed_filters"
+            : fallbackModeOverride,
+        relaxed_filters: serverSuggestion?.relaxed_filters ?? [],
+        ...(requestedQuery ? { requested_query: requestedQuery } : {}),
+        applied_constraints: sRes.structuredContent.applied_constraints,
+      };
+    } else if (serverSuggestion) {
+      suggestionContext = {
+        ...serverSuggestion,
+        ...(requestedQuery && !serverSuggestion.requested_query
+          ? { requested_query: requestedQuery }
+          : {}),
+        applied_constraints: sRes.structuredContent.applied_constraints,
+      };
+    } else if (isVagueQuery) {
+      suggestionContext = {
+        mode: "vague_query",
+        relaxed_filters: [],
+        ...(requestedQuery ? { requested_query: requestedQuery } : {}),
+        applied_constraints: sRes.structuredContent.applied_constraints,
+      };
+    }
+
+    const unavailable = !evidence.length && (searchArgs.restaurant_name || searchArgs.quantity > 1);
+    const alternative = ["similar_within_filters", "relaxed_filters"].includes(
+      serverSuggestion?.mode
+    );
+    const summary = unavailable
+      ? {
+          summary: searchArgs.restaurant_name
+            ? localize(
+                language,
+                "I couldn't find eligible dishes at " +
+                  searchArgs.restaurant_name +
+                  " in " +
+                  user.address.city +
+                  ". Should I check other restaurants?",
+                user.address.city +
+                  " में इस restaurant पर matching dishes नहीं मिलीं। दूसरे restaurants देखूँ?"
+              )
+            : localize(
+                language,
+                "I couldn't find " +
+                  searchArgs.quantity +
+                  " eligible portions in " +
+                  user.address.city +
+                  " within your ₹" +
+                  user.budgetPaise / 100 +
+                  " profile budget. Your cart is unchanged. Would you like fewer portions?",
+                "आपके budget में इतनी portions नहीं मिलीं। कम quantity देखूँ?"
+              ),
+          selected_evidence_ids: [],
+        }
+      : exclusions
+        ? {
+            summary: allergenExclusionSummary(requestedQuery, exclusions, evidence, language),
+            selected_evidence_ids: evidence.slice(0, 3).map((d) => d.evidence_id),
+            fallback: false,
+          }
+        : alternative
+          ? catalogueSummary(evidence, language, suggestionContext)
+          : await generateSummary(message, evidence, settings, language, suggestionContext);
+    emit("snapshot", { kind: "search", result: sRes.structuredContent });
+    emit("message", {
+      text: isVagueQuery
+        ? summary.summary
+            .split("?", 1)[0]
+            .replace(/[^.!]*$/, "")
+            .trim() +
+          localize(
+            language,
+            " What dish or cuisine would you like?",
+            " कौन सी dish या cuisine पसंद है?"
+          )
+        : summary.summary,
+      selected_evidence_ids: summary.selected_evidence_ids,
+      grounded: true,
+      fallback: !alternative && summary.fallback,
+      response_source:
+        unavailable || exclusions || alternative
+          ? "policy"
+          : summary.fallback
+            ? "catalogue"
+            : "generator",
     });
   }
 
@@ -394,24 +783,80 @@ export async function handleMessageTurn({
           .map((dish) => `${dish.display_name} (${dish.dish_id})`)
           .join(" or ");
         emit("message", {
-          text: `I found multiple matches at ₹${namedAdd.price}: ${choices}. Tap Add on your choice, or type “add” followed by its dish ID. Your cart hasn't changed.`,
+          text: `I found multiple matches at ₹${namedAdd.price}: ${choices}. Which would you like? Tap Add or type “add” followed by its dish ID. Your cart hasn't changed.`,
           grounded: true,
         });
         return;
       }
+      await runSearchAndEmit({
+        searchArgs: {
+          query: namedAdd.dish,
+          max_price: namedAdd.price,
+          purpose: "order",
+        },
+        requestedQuery: namedAdd.dish,
+        fallbackModeOverride: "add_no_exact_match",
+      });
+      return;
+    }
+    const pending = conversation.pendingAction;
+    const choice = /^(?:swap\s+(\w+)\s+for\s+)?(D\d+)$/i.exec(message.trim());
+    const continuingSwap =
+      pending?.swapSource &&
+      choice &&
+      (!choice[1] || choice[1].toUpperCase() === pending.swapSource);
+    if (continuingSwap && !pending.swapChoices.includes(choice[2].toUpperCase())) {
       emit("message", {
-        text: "I couldn't find an eligible dish with that name and price at that restaurant. Check the menu for current options.",
+        text: "Which of the offered milder dish IDs would you like?",
         grounded: true,
       });
       return;
     }
-    const rawIntent = await interpretTurn(
+    const existingCartSnapshot = await viewCart(user, settings).catch(() => ({ items: [] }));
+    const existingCartItems = existingCartSnapshot.items ?? [];
+    const cartItemIds = new Set(existingCartItems.map((item) => item.dish_id));
+    const lastCartItemId =
+      (conversation.selectedEntityIds ?? []).find((id) => cartItemIds.has(id)) ??
+      existingCartItems[existingCartItems.length - 1]?.dish_id ??
+      null;
+    const rawIntent = continuingSwap
+      ? {
+          action: "replace",
+          target_reference: pending.swapSource,
+          positive_query: choice[2],
+        }
+      : await interpretTurn(
+          message,
+          {
+            selected_entity_ids: conversation.selectedEntityIds,
+            ...(existingCartItems.length
+              ? {
+                  cart_items: existingCartItems.map(({ dish_id, name, quantity }) => ({
+                    dish_id,
+                    name,
+                    quantity,
+                  })),
+                  last_cart_item_id: lastCartItemId,
+                }
+              : {}),
+          },
+          settings,
+          language
+        );
+    if (rawIntent.source) {
+      emit("progress", {
+        step: "interpret",
+        source: rawIntent.source,
+        action: rawIntent.action,
+        status: rawIntent.status,
+        retryAfter: rawIntent.retryAfter,
+      });
+    }
+    const intent = normalizeDiscovery(
+      await reconcileSupportedFilters(rawIntent, message),
       message,
-      { selected_entity_ids: conversation.selectedEntityIds },
-      settings,
-      language
+      existingCartItems.length > 0
     );
-    const intent = await reconcileSupportedFilters(rawIntent, message);
 
     if (intent.action === "clarify" || intent.unresolved_terms?.length) {
       const pendingActionId = randomUUID();
@@ -426,22 +871,36 @@ export async function handleMessageTurn({
         message.trim()
       );
       const terms = (intent.unresolved_terms ?? []).filter(Boolean);
-      const clarifyText = bareConfirm || wasApprovalPending
-        ? localize(
-            language,
-            "To place your order, please tap the approval button on the preview card so I know you've confirmed everything!",
-            "Order place करने के लिए कृपया preview card पर confirm button दबाइए!"
-          )
-        : terms.length
+      if (
+        !bareConfirm &&
+        !wasApprovalPending &&
+        !terms.length &&
+        !intent.restaurant_name &&
+        !intent.limits?.length &&
+        !intent.allergen_mentions?.length &&
+        !intent.dietary_additions?.length &&
+        intent.max_eta === undefined &&
+        intent.min_spice === undefined
+      ) {
+        conversation.pendingAction = null;
+        await runSearchAndEmit({
+          searchArgs: { purpose: "order" },
+          requestedQuery: message.trim(),
+          isVagueQuery: true,
+        });
+        return;
+      }
+      const clarifyText =
+        bareConfirm || wasApprovalPending
           ? localize(
               language,
-              `Just to make sure I get this right — I can't automatically filter for “${terms.join(", ")}” from the menu labels. Could you clarify what you'd like instead, or check with the restaurant?`,
-              `सही options दिखाने के लिए — मैं menu labels से “${terms.join(", ")}” अपने आप verify नहीं कर सकता। कृपया बताइए आप क्या बदलना चाहेंगे?`
+              "No order was placed. Request a fresh preview, then type “yes” or use its confirmation button.",
+              "Order place नहीं हुआ। नया preview खोलें, फिर “yes” लिखें या confirm button दबाएँ।"
             )
           : localize(
               language,
-              "I'd love to help! Tell me what dish, cuisine, price range, or restaurant you're in the mood for.",
-              "बताइए आप कौन-सी dish, cuisine, budget या restaurant ढूँढ रहे हैं — मैं तुरंत अच्छे options निकाल दूँगा!"
+              `I can't verify “${terms.join(", ")}” from the menu labels. What would you like instead?`,
+              `सही options दिखाने के लिए — मैं menu labels से “${terms.join(", ")}” अपने आप verify नहीं कर सकता। बताइए आप इसकी जगह क्या ट्राई करना चाहेंगे?`
             );
       emit("message", {
         text: clarifyText,
@@ -453,8 +912,7 @@ export async function handleMessageTurn({
     // Any new substantive turn suspends prior checkout approval.
     conversation.pendingAction = null;
 
-    const persistLimits =
-      intent.action !== "add" && intent.action !== "browse" ? intent.limits : undefined;
+    const persistLimits = intent.action === "set_constraints" ? intent.limits : undefined;
     if (
       intent.action !== "browse" &&
       (intent.dietary_additions?.length ||
@@ -482,8 +940,8 @@ export async function handleMessageTurn({
       emit("message", {
         text: localize(
           language,
-          "Got it — I've updated your preferences for this order! Tell me what you're craving and I'll find matching dishes.",
-          "ठीक है — मैंने इस order के लिए आपकी preferences update कर दी हैं! बताइए क्या खाना चाहते हैं?"
+          "Got it! I've tucked your preferences safely into this order — tell me what you're craving and I'll find yummy matching dishes!",
+          "समझ गया जी! मैंने इस order के लिए आपकी preferences save कर दी हैं — बताइए क्या खाने का मन है?"
         ),
         grounded: true,
       });
@@ -492,7 +950,9 @@ export async function handleMessageTurn({
 
     const prefMap = new Map(
       (intent.preference_changes ?? []).map((p) => [
-        String(p.attribute ?? "").toLowerCase().trim(),
+        String(p.attribute ?? "")
+          .toLowerCase()
+          .trim(),
         String(p.value ?? "").trim(),
       ])
     );
@@ -502,65 +962,67 @@ export async function handleMessageTurn({
       rawRating !== undefined && rawRating !== "" && Number.isFinite(Number(rawRating))
         ? Number(rawRating)
         : undefined;
-    const unitLimit = intent.limits?.find((l) => l.scope === "unit" && l.comparison === "lte");
+    const unitLimit = intent.limits?.find(
+      (l) => l.scope === "unit" && typeof l.amount === "number"
+    );
 
-    if (intent.action === "search" || intent.action === "browse") {
+    if (
+      intent.action === "search" ||
+      intent.action === "browse" ||
+      (intent.action === "add" &&
+        !intent.positive_query &&
+        !intent.target_reference &&
+        !existingCartItems.length)
+    ) {
       const hasStructuredFilter = Boolean(
+        intent.restaurant_name ||
+        intent.quantity ||
+        intent.min_spice ||
         cuisinePref ||
-          minRatingPref !== undefined ||
-          intent.dietary_additions?.length ||
-          intent.allergen_mentions?.length ||
-          intent.limits?.length ||
-          intent.max_eta !== undefined
+        minRatingPref !== undefined ||
+        intent.dietary_additions?.length ||
+        intent.allergen_mentions?.length ||
+        intent.limits?.length ||
+        intent.max_eta !== undefined
       );
       const rawQuery = intent.positive_query?.trim();
+      const genericMealOrVague =
+        !rawQuery ||
+        /^(?:(?:something|anything|good|best|top|nice|tasty|yummy|delicious)\s+)?(?:for\s+)?(?:dinner|lunch|breakfast|brunch|snacks?|supper|meal|food|dishes?|items?|options?|anything|something)(?:\s+(?:please|tonight|today|now))?$/i.test(
+          rawQuery
+        );
       const genericOrRedundantQuery =
         rawQuery &&
-        hasStructuredFilter &&
-        (rawQuery.toLowerCase() === cuisinePref?.toLowerCase() ||
-          /^(?:veg(?:etarian)?|jain|non-?veg|egg(?:etarian)?|food|dishes?|items?|meals?|options?|anything|something|good|best|top)(?:\s+(?:food|dishes?|items?|meals?|options?))*$/i.test(
-            rawQuery
-          ));
+        (genericMealOrVague ||
+          (hasStructuredFilter &&
+            (rawQuery.toLowerCase() === cuisinePref?.toLowerCase() ||
+              /^(?:veg(?:etarian)?|jain|non-?veg|egg(?:etarian)?|food|dishes?|items?|meals?|options?|anything|something|good|best|top)(?:\s+(?:food|dishes?|items?|meals?|options?))*$/i.test(
+                rawQuery
+              ))));
       const cleanQuery = genericOrRedundantQuery ? undefined : rawQuery;
 
-      const sRes = await callMcp("search_restaurants", {
-        ...(cleanQuery ? { query: cleanQuery } : {}),
-        ...(cuisinePref ? { cuisine: cuisinePref } : {}),
-        ...(minRatingPref !== undefined ? { min_rating: minRatingPref } : {}),
-        ...(intent.dietary_additions?.[0] ? { diet: intent.dietary_additions[0] } : {}),
-        ...(intent.allergen_mentions?.length
-          ? { excluded_allergens: intent.allergen_mentions }
-          : {}),
-        ...(unitLimit ? { max_price: unitLimit.amount } : {}),
-        ...(intent.limits?.[0] ? { order_limit: intent.limits[0] } : {}),
-        ...(intent.max_eta !== undefined ? { max_eta: intent.max_eta } : {}),
-        purpose: intent.action === "browse" ? "browse" : "order",
-      });
-      if (sRes.isError) {
-        emit("error", sRes.structuredContent);
-        return;
-      }
-      const evidence = sRes.structuredContent.restaurants.flatMap((r) => r.dishes);
-      const exclusions = sRes.structuredContent.allergen_exclusions;
-      conversation.selectedEntityIds = evidence.slice(0, 10).map((d) => d.dish_id);
-      const summary = exclusions
-        ? {
-            summary: allergenExclusionSummary(
-              intent.positive_query,
-              exclusions,
-              evidence,
-              language
-            ),
-            selected_evidence_ids: evidence.slice(0, 3).map((d) => d.evidence_id),
-            fallback: false,
-          }
-        : await generateSummary(message, evidence, settings, language);
-      emit("snapshot", { kind: "search", result: sRes.structuredContent });
-      emit("message", {
-        text: summary.summary,
-        selected_evidence_ids: summary.selected_evidence_ids,
-        grounded: true,
-        fallback: summary.fallback,
+      await runSearchAndEmit({
+        searchArgs: {
+          ...(intent.min_spice ? { min_spice: intent.min_spice } : {}),
+          ...(intent.restaurant_name ? { restaurant_name: intent.restaurant_name } : {}),
+          ...(intent.quantity ? { quantity: intent.quantity } : {}),
+          ...(cleanQuery ? { query: cleanQuery } : {}),
+          ...(cuisinePref ? { cuisine: cuisinePref } : {}),
+          ...(minRatingPref !== undefined ? { min_rating: minRatingPref } : {}),
+          ...(intent.dietary_additions?.[0] ? { diet: intent.dietary_additions[0] } : {}),
+          ...(intent.allergen_mentions?.length
+            ? { excluded_allergens: intent.allergen_mentions }
+            : {}),
+          ...(unitLimit ? { max_price: unitLimit.amount } : {}),
+          ...(intent.limits?.[0] ? { order_limit: intent.limits[0] } : {}),
+          ...(intent.max_eta !== undefined ? { max_eta: intent.max_eta } : {}),
+          purpose: intent.action === "browse" ? "browse" : "order",
+        },
+        requestedQuery: rawQuery || cuisinePref || message.trim(),
+        isVagueQuery:
+          !hasStructuredFilter &&
+          (!cleanQuery ||
+            /^(?:something|anything)\s+(?:nice|good|tasty|yummy|delicious)$/i.test(cleanQuery)),
       });
       return;
     }
@@ -586,7 +1048,10 @@ export async function handleMessageTurn({
           if (partial.length === 1) {
             restaurantId = partial[0].id;
           } else if (partial.length > 1) {
-            const names = partial.slice(0, 4).map((r) => `${r.name} (${r.id})`).join(", ");
+            const names = partial
+              .slice(0, 4)
+              .map((r) => `${r.name} (${r.id})`)
+              .join(", ");
             emit("message", {
               text: localize(
                 language,
@@ -627,11 +1092,113 @@ export async function handleMessageTurn({
       }
 
       const query = intent.positive_query || intent.target_reference;
+      const hasQuantityEdit = ["set", "increment", "decrement"].includes(intent.quantity_operation);
+      if (existingCartItems.length && (query || hasQuantityEdit)) {
+        const cartMatches = matchCartItems(existingCartItems, query, lastCartItemId);
+        if (cartMatches.length === 1) {
+          const existingItem = cartMatches[0];
+          if (intent.quantity_operation === "set" && typeof intent.quantity === "number") {
+            const upRes = await callMcp("update_cart_item", {
+              dish_id: existingItem.dish_id,
+              quantity: intent.quantity,
+              expected_cart_version: existingCartSnapshot.cart_version,
+              operation_id: `${requestId}-update`,
+            });
+            if (upRes.isError) {
+              emit("error", upRes.structuredContent);
+              return;
+            }
+            rememberCartDish(existingItem.dish_id);
+            emit(
+              "snapshot",
+              { kind: "cart", cart: upRes.structuredContent },
+              upRes.structuredContent.cart_version
+            );
+            emit("message", {
+              text: localize(
+                language,
+                `Done! I updated ${existingItem.name} to ${intent.quantity} in your cart — your new total is ₹${upRes.structuredContent.total}. Want anything else, or ready to check out?`,
+                `हो गया जी! मैंने ${existingItem.name} की quantity ${intent.quantity} कर दी है — नया total ₹${upRes.structuredContent.total} है। कुछ और जोड़ें या checkout करें?`
+              ),
+              grounded: true,
+            });
+            return;
+          }
+          if (intent.quantity_operation === "decrement") {
+            const nextQty = computeNextQuantity(
+              existingItem.quantity,
+              "decrement",
+              intent.quantity
+            );
+            if (nextQty < 1) {
+              const rmRes = await callMcp("remove_from_cart", {
+                dish_id: existingItem.dish_id,
+                expected_cart_version: existingCartSnapshot.cart_version,
+                operation_id: `${requestId}-remove`,
+              });
+              if (rmRes.isError) {
+                emit("error", rmRes.structuredContent);
+                return;
+              }
+              emit(
+                "snapshot",
+                { kind: "cart", cart: rmRes.structuredContent },
+                rmRes.structuredContent.cart_version
+              );
+              emit("message", {
+                text: localize(
+                  language,
+                  `Removed ${existingItem.name} from your cart — your total is now ₹${rmRes.structuredContent.total}.`,
+                  `${existingItem.name} cart से हटा दिया — अब total ₹${rmRes.structuredContent.total} है।`
+                ),
+                grounded: true,
+              });
+              return;
+            }
+            const upRes = await callMcp("update_cart_item", {
+              dish_id: existingItem.dish_id,
+              quantity: nextQty,
+              expected_cart_version: existingCartSnapshot.cart_version,
+              operation_id: `${requestId}-update`,
+            });
+            if (upRes.isError) {
+              emit("error", upRes.structuredContent);
+              return;
+            }
+            rememberCartDish(existingItem.dish_id);
+            emit(
+              "snapshot",
+              { kind: "cart", cart: upRes.structuredContent },
+              upRes.structuredContent.cart_version
+            );
+            emit("message", {
+              text: localize(
+                language,
+                `Done! I updated ${existingItem.name} to ${nextQty} in your cart — your new total is ₹${upRes.structuredContent.total}.`,
+                `हो गया जी! मैंने ${existingItem.name} की quantity ${nextQty} कर दी है — नया total ₹${upRes.structuredContent.total} है।`
+              ),
+              grounded: true,
+            });
+            return;
+          }
+          await addDish(
+            existingItem.dish_id,
+            intent.quantity ?? 1,
+            existingCartSnapshot.restaurant_id
+          );
+          return;
+        }
+      }
       if (query) {
         const matches = await resolveAddCandidates(user, {
           query,
+          quantity: intent.quantity ?? 1,
+          maxEta: intent.max_eta,
+          minSpice: intent.min_spice,
           userText: message,
           limits: intent.limits ?? [],
+          diet: intent.dietary_additions?.[0],
+          allergens: intent.allergen_mentions ?? [],
           etaPolicy: settings.operations.eta,
         });
         if (matches.length === 1) {
@@ -656,7 +1223,11 @@ export async function handleMessageTurn({
             for (const dish of shown) {
               let group = grouped.get(dish.restaurant_id);
               if (!group) {
-                group = { restaurant_id: dish.restaurant_id, name: dish.restaurantName, dishes: [] };
+                group = {
+                  restaurant_id: dish.restaurant_id,
+                  name: dish.restaurantName,
+                  dishes: [],
+                };
                 grouped.set(dish.restaurant_id, group);
               }
               group.dishes.push(dish);
@@ -668,28 +1239,59 @@ export async function handleMessageTurn({
           }
           const choices = shown
             .slice(0, 4)
-            .map((dish) => `${dish.display_name} from ${dish.restaurantName} (₹${dish.price}, ${dish.dish_id})`)
+            .map(
+              (dish) =>
+                `${dish.display_name} from ${dish.restaurantName} (₹${dish.price}, ${dish.dish_id})`
+            )
             .join(", ");
           emit("message", {
             text: localize(
               language,
-              `I found ${matches.length} matching options: ${choices}. Tap Add on the one you want, or type “add <dish_id>”. Your cart hasn't changed.`,
-              `${matches.length} matching options मिले: ${choices}। जो चाहिए उस पर Add दबाइए या “add <dish_id>” लिखिए। Cart अभी बदला नहीं है।`
+              `Ooh, I found ${matches.length} yummy matches: ${choices}. Which one catches your eye? Tap Add or type “add <dish_id>” — your cart hasn't changed yet!`,
+              `वाह, ${matches.length} yummy options मिले: ${choices}। जो पसंद आए उस पर Add दबाइए या “add <dish_id>” लिखिए — cart अभी बदला नहीं है!`
             ),
             grounded: true,
           });
           return;
         }
-        emit("message", {
-          text: localize(
-            language,
-            `I couldn't find an eligible dish matching “${query}”. Try checking the menu or your filters.`,
-            `“${query}” से match करने वाली कोई eligible dish नहीं मिली। Menu या filters check कीजिए।`
-          ),
-          grounded: true,
+        await runSearchAndEmit({
+          searchArgs: {
+            query,
+            ...(intent.quantity ? { quantity: intent.quantity } : {}),
+            ...(intent.min_spice ? { min_spice: intent.min_spice } : {}),
+            ...(cuisinePref ? { cuisine: cuisinePref } : {}),
+            ...(minRatingPref !== undefined ? { min_rating: minRatingPref } : {}),
+            ...(intent.dietary_additions?.[0] ? { diet: intent.dietary_additions[0] } : {}),
+            ...(intent.allergen_mentions?.length
+              ? { excluded_allergens: intent.allergen_mentions }
+              : {}),
+            ...(unitLimit ? { max_price: unitLimit.amount } : {}),
+            ...(intent.limits?.[0] ? { order_limit: intent.limits[0] } : {}),
+            ...(intent.max_eta !== undefined ? { max_eta: intent.max_eta } : {}),
+            purpose: "order",
+          },
+          requestedQuery: query,
+          fallbackModeOverride: "add_no_exact_match",
         });
         return;
       }
+      await runSearchAndEmit({
+        searchArgs: {
+          ...(cuisinePref ? { cuisine: cuisinePref } : {}),
+          ...(minRatingPref !== undefined ? { min_rating: minRatingPref } : {}),
+          ...(intent.dietary_additions?.[0] ? { diet: intent.dietary_additions[0] } : {}),
+          ...(intent.allergen_mentions?.length
+            ? { excluded_allergens: intent.allergen_mentions }
+            : {}),
+          ...(unitLimit ? { max_price: unitLimit.amount } : {}),
+          ...(intent.limits?.[0] ? { order_limit: intent.limits[0] } : {}),
+          ...(intent.max_eta !== undefined ? { max_eta: intent.max_eta } : {}),
+          purpose: "order",
+        },
+        requestedQuery: message.trim(),
+        isVagueQuery: true,
+      });
+      return;
     }
 
     if (["remove", "update", "replace"].includes(intent.action)) {
@@ -699,29 +1301,52 @@ export async function handleMessageTurn({
         return;
       }
       const currentCart = vRes.structuredContent;
-      const ref = (intent.target_reference || "").trim();
-      const lowerRef = ref.toLowerCase();
-      const matchedItems = ref
-        ? currentCart.items.filter(
-            (item) =>
-              item.dish_id.toLowerCase() === lowerRef ||
-              item.name.toLowerCase() === lowerRef ||
-              item.name.toLowerCase().includes(lowerRef)
-          )
-        : currentCart.items.length === 1
-          ? currentCart.items
-          : [];
+      if (continuingSwap && currentCart.cart_version !== pending.swapVersion) {
+        emit("message", {
+          text: "Your cart changed. Which item should I swap now?",
+          grounded: true,
+        });
+        return;
+      }
+      const matchedItems = matchCartItems(
+        currentCart.items,
+        intent.target_reference,
+        lastCartItemId
+      );
 
       if (matchedItems.length !== 1) {
+        if (!currentCart.items.length) {
+          emit("message", {
+            text: localize(
+              language,
+              "Your cart is empty right now! Which dish would you like to add?",
+              "आपका cart अभी खाली है! बताइए कौन-सी dish add करें?"
+            ),
+            grounded: true,
+          });
+          return;
+        }
+        const itemSummary = currentCart.items
+          .map((item) => `${item.quantity} × ${item.name} (${item.dish_id})`)
+          .join(", ");
+        const requestedOrdinal = parseCartOrdinalIndex(intent.target_reference);
+        if (requestedOrdinal !== null && requestedOrdinal >= currentCart.items.length) {
+          const count = currentCart.items.length;
+          emit("message", {
+            text: localize(
+              language,
+              `Ooh, you only have ${count} ${count === 1 ? "dish" : "dishes"} in your cart right now: ${itemSummary}. Did you mean to change ${count === 1 ? "that one" : "one of those"}?`,
+              `अरे, आपके cart में अभी सिर्फ़ ${count} dish है: ${itemSummary}। क्या आप इसे बदलना चाहते हैं?`
+            ),
+            grounded: true,
+          });
+          return;
+        }
         emit("message", {
           text: localize(
             language,
-            currentCart.items.length
-              ? "Please specify which cart item you want to change."
-              : "Your cart is currently empty.",
-            currentCart.items.length
-              ? "कृपया साफ़ बताइए cart के किस item को बदलना है।"
-              : "आपका cart अभी खाली है।"
+            `Just to make sure I pick the right one — here's what's in your cart: ${itemSummary}. Which dish would you like me to change?`,
+            `पक्का करने के लिए — आपके cart में अभी ये है: ${itemSummary}। बताइए कौन-सी dish बदलनी है?`
           ),
           grounded: true,
         });
@@ -757,13 +1382,18 @@ export async function handleMessageTurn({
       }
 
       if (intent.action === "update") {
-        const delta = intent.quantity ?? 1;
-        const nextQty =
-          intent.quantity_operation === "increment"
-            ? targetItem.quantity + delta
-            : intent.quantity_operation === "decrement"
-              ? targetItem.quantity - delta
-              : intent.quantity;
+        if (
+          intent.quantity == null &&
+          !["increment", "decrement"].includes(intent.quantity_operation)
+        ) {
+          emit("message", { text: "What quantity would you like?", grounded: true });
+          return;
+        }
+        const nextQty = computeNextQuantity(
+          targetItem.quantity,
+          intent.quantity_operation,
+          intent.quantity
+        );
         if (!nextQty || nextQty < 1) {
           const rmRes = await callMcp("remove_from_cart", {
             dish_id: targetItem.dish_id,
@@ -799,6 +1429,7 @@ export async function handleMessageTurn({
           emit("error", upRes.structuredContent);
           return;
         }
+        rememberCartDish(targetItem.dish_id);
         emit(
           "snapshot",
           { kind: "cart", cart: upRes.structuredContent },
@@ -807,18 +1438,104 @@ export async function handleMessageTurn({
         emit("message", {
           text: localize(
             language,
-            `Updated ${targetItem.name} to ${nextQty}. Cart total: INR ${upRes.structuredContent.total}.`,
-            `${targetItem.name} की quantity ${nextQty} कर दी गई है। Total ${upRes.structuredContent.total} रुपये है।`
+            `Done! I updated ${targetItem.name} to ${nextQty} in your cart — your new total is ₹${upRes.structuredContent.total}.`,
+            `हो गया जी! ${targetItem.name} की quantity ${nextQty} कर दी है — नया total ₹${upRes.structuredContent.total} है।`
           ),
           grounded: true,
         });
         return;
       }
 
-      if (intent.action === "replace" && intent.positive_query) {
-        const rawNew = intent.positive_query.trim();
+      if (intent.action === "replace") {
+        const rawNew = intent.positive_query?.trim() ?? "";
+        const milder =
+          Boolean(continuingSwap) || /\b(?:less spicy|milder|kam teekha)\b/i.test(message);
         let newDishId = /^D\d+$/i.test(rawNew) ? rawNew.toUpperCase() : null;
-        if (!newDishId) {
+        if (milder) {
+          const menu = await callMcp("get_menu", {
+            restaurant_id: currentCart.restaurant_id,
+            purpose: "browse",
+          });
+          if (menu.isError) {
+            emit("error", menu.structuredContent);
+            return;
+          }
+          const dishes = menu.structuredContent.dishes;
+          const source = dishes.find((d) => d.dish_id === targetItem.dish_id);
+          const query = rawNew
+            .replace(/\b(?:something|anything|a dish|less spicy|milder|kam teekha)\b/gi, "")
+            .trim()
+            .toLowerCase();
+          const quantity = intent.quantity ?? targetItem.quantity;
+          const candidates = dishes.filter((d) => {
+            if (
+              !Number.isFinite(source?.spice) ||
+              !Number.isFinite(d.spice) ||
+              d.spice >= source.spice
+            )
+              return false;
+            if (
+              query &&
+              d.dish_id.toLowerCase() !== query &&
+              !d.display_name.toLowerCase().includes(query)
+            )
+              return false;
+            const total = currentCart.total - targetItem.line_total + d.price * quantity;
+            return (
+              Math.round(total * 100) <= user.budgetPaise &&
+              currentCart.active_limits.every((limit) => {
+                const price = limit.scope === "unit" ? d.price : total;
+                const cap = limit.amount * (limit.scope === "person" ? limit.diners : 1);
+                return limit.comparison === "lt" ? price < cap : price <= cap;
+              })
+            );
+          });
+          if (candidates.length !== 1) {
+            if (candidates.length) {
+              conversation.pendingAction = {
+                type: "clarification",
+                pendingActionId: randomUUID(),
+                swapSource: targetItem.dish_id,
+                swapVersion: currentCart.cart_version,
+                swapChoices: candidates.slice(0, 4).map((d) => d.dish_id),
+              };
+            }
+            const options = candidates
+              .slice(0, 4)
+              .map((d) => d.display_name + " (" + d.dish_id + ", spice " + d.spice + ")")
+              .join(", ");
+            emit("message", {
+              grounded: true,
+              text: options
+                ? localize(
+                    language,
+                    "Which milder dish would you like? " +
+                      options +
+                      ". Reply “swap " +
+                      targetItem.dish_id +
+                      " for <dish ID>”.",
+                    "कौन सी कम spicy dish चाहिए? " +
+                      options +
+                      ". Reply “swap " +
+                      targetItem.dish_id +
+                      " for <dish ID>”."
+                  )
+                : localize(
+                    language,
+                    "I couldn't verify a milder match. Which other dish would you like?",
+                    "कम spicy option नहीं मिला। कौन सी दूसरी dish चाहिए?"
+                  ),
+            });
+            return;
+          }
+          newDishId = candidates[0].dish_id;
+        } else if (!rawNew) {
+          emit("message", {
+            text: "Which dish should replace " + targetItem.name + "?",
+            grounded: true,
+          });
+          return;
+        } else if (!newDishId) {
           const candidates = (
             await resolveAddCandidates(user, {
               query: rawNew,
@@ -834,7 +1551,7 @@ export async function handleMessageTurn({
               text: localize(
                 language,
                 candidates.length
-                  ? "Multiple replacement dishes matched at this restaurant. Please specify the exact dish name or ID."
+                  ? "Which replacement dish should I use? Please give its name or ID."
                   : "No eligible replacement dish matched at your current cart's restaurant.",
                 candidates.length
                   ? "इस restaurant में कई matching dishes मिलीं। कृपया exact dish या ID बताइए।"
@@ -848,6 +1565,7 @@ export async function handleMessageTurn({
         const repRes = await callMcp("replace_cart_item", {
           old_dish_id: targetItem.dish_id,
           new_dish_id: newDishId,
+          ...(milder ? { require_less_spicy: true } : {}),
           ...(intent.quantity ? { quantity: intent.quantity } : {}),
           expected_cart_version: currentCart.cart_version,
           operation_id: `${requestId}-replace`,
@@ -937,8 +1655,8 @@ export async function handleMessageTurn({
       emit("message", {
         text: localize(
           language,
-          `Here's your order summary — ₹${preview.cart.total} with an estimated delivery of ~${preview.eta_minutes} min. Take a look and tap Place order when you're good to go!`,
-          `आपका order preview तैयार है — total ₹${preview.cart.total} और delivery लगभग ${preview.eta_minutes} मिनट। Confirm करने के लिए button दबाइए!`
+          `Your total is ₹${preview.cart.total} and delivery should take about ${preview.eta_minutes} minutes. Review the items, then type “yes” or use the confirmation button.`,
+          `आपका total ₹${preview.cart.total} है और delivery में लगभग ${preview.eta_minutes} मिनट लगेंगे। Items check करके “yes” लिखें या confirm button दबाएँ।`
         ),
         grounded: true,
       });

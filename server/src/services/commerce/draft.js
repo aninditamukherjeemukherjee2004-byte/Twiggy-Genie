@@ -105,6 +105,9 @@ export async function addToCart(user, input, settings) {
       settings,
     },
     async (cart, session) => {
+      if (!cart.items.length) {
+        cart.constraints.limits = [];
+      }
       const pendingCtx = await resolvePendingContext(user, cart.draftId, input.context_id, session);
       if (pendingCtx) {
         cart.constraints.diet = intersectDiet(
@@ -114,9 +117,6 @@ export async function addToCart(user, input, settings) {
         cart.constraints.allergens = [
           ...new Set([...(cart.constraints.allergens ?? []), ...pendingCtx.restrictions.allergens]),
         ];
-        if (pendingCtx.restrictions.limits?.length) {
-          cart.constraints.limits = pendingCtx.restrictions.limits;
-        }
         pendingCtx.status = "applied";
         await pendingCtx.save({ session });
       }
@@ -210,6 +210,7 @@ export async function removeFromCart(user, input, settings) {
       cart.items.splice(index, 1);
       if (!cart.items.length) {
         cart.restaurantId = undefined;
+        cart.constraints.limits = [];
       }
     }
   );
@@ -257,6 +258,19 @@ export async function replaceCartItem(user, input, settings) {
         throw domainError(409, "MIXED_RESTAURANT_CART", "Replacement dish is from a different restaurant", "Choose a dish from the same restaurant.");
       }
 
+      if (input.require_less_spicy) {
+        const original = await catalogueCollections().dishes.findOne(
+          { revision: head.revision, id: input.old_dish_id },
+          { session }
+        );
+        if (
+          !Number.isFinite(original?.spice_level) ||
+          !Number.isFinite(newDish.spice_level) ||
+          newDish.spice_level >= original.spice_level
+        ) {
+          throw domainError(422, "NOT_MILDER", "Cannot verify a lower spice level.", "Pick a milder dish.");
+        }
+      }
       cart.items.splice(index, 1);
       const existingNew = cart.items.find((item) => item.dishId === newDish.id);
       if (existingNew) {
@@ -273,7 +287,7 @@ export async function replaceCartItem(user, input, settings) {
 }
 
 /**
- * Clear all items from the cart while preserving draft constraints.
+ * Clear all items and draft spending limits from the cart while preserving dietary/allergen safety constraints.
  */
 export async function clearCart(user, input, settings) {
   return runCartMutation(
@@ -288,6 +302,7 @@ export async function clearCart(user, input, settings) {
     async (cart) => {
       cart.items = [];
       cart.restaurantId = undefined;
+      cart.constraints.limits = [];
       cart.draftId = randomUUID();
     }
   );

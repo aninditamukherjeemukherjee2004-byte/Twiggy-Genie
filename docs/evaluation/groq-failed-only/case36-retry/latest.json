@@ -1,0 +1,63 @@
+{
+  "generated_at": "2026-12-26T13:53:26.874782+00:00",
+  "metadata": {
+    "offline": false,
+    "live_groq": true,
+    "base_url": "http://127.0.0.1:3235",
+    "intent_count": 1,
+    "selected_ids": [
+      36
+    ],
+    "interval_seconds": 6.5,
+    "retry_count": 0
+  },
+  "counts": {
+    "attempted": 1,
+    "passed": 1,
+    "budget_substitutions": 1
+  },
+  "metrics": {
+    "task_success_rate": 1.0,
+    "provider_cost_usd": null,
+    "constraint_violations": 0,
+    "avg_tool_calls": 4.0,
+    "median_latency_ms": 1459.34,
+    "p95_latency_ms": 1459.34
+  },
+  "substitutions": [
+    {
+      "intent_id": 36,
+      "substituted_budget": 1000
+    }
+  ],
+  "cases": [
+    {
+      "id": 36,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 4,
+      "interpretation": [
+        {
+          "source": "groq",
+          "action": "search"
+        }
+      ],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue",
+        "controller",
+        "controller",
+        "controller"
+      ],
+      "suggestion_modes": [],
+      "turns": 4,
+      "approvals": [
+        "approval"
+      ],
+      "orders": 1,
+      "latency_ms": 1459.34
+    }
+  ]
+}
