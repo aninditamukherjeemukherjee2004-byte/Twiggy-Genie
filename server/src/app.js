@@ -9,9 +9,11 @@ import { errorHandler } from "./middleware/errors.js";
 import { chatRoutes } from "./routes/chat.js";
 import { commerceRoutes } from "./routes/commerce.js";
 import { identityRoutes } from "./routes/identity.js";
+import { voiceRoutes } from "./routes/voice.js";
 import { catalogueRoutes } from "./routes/search.js";
 import { createSessionService } from "./services/auth/session.js";
 import { createTokenService } from "./services/auth/tokens.js";
+import { createHttpEmbedder } from "./services/search/retrieve.js";
 
 /**
  * Create and configure the Express application.
@@ -63,8 +65,20 @@ export function createApp(settings) {
     },
     express.json({ limit: settings.operations.limits.body_bytes }),
     identityRoutes(tokenService, sessionService, settings.CLIENT_ORIGIN),
-    catalogueRoutes(tokenService, sessionService, settings.CLIENT_ORIGIN, settings.operations.eta),
+    catalogueRoutes(
+      tokenService,
+      sessionService,
+      settings.CLIENT_ORIGIN,
+      settings.operations.eta,
+      settings.AI_SERVICE_URL
+        ? createHttpEmbedder(
+            settings.AI_SERVICE_URL,
+            settings.operations.retry.read.dependency_timeout_ms
+          )
+        : null
+    ),
     commerceRoutes(tokenService, sessionService, settings.CLIENT_ORIGIN, settings),
+    voiceRoutes(tokenService, sessionService, settings.CLIENT_ORIGIN, settings),
     chatRoutes(tokenService, sessionService, settings.CLIENT_ORIGIN, settings)
   );
 

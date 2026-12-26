@@ -1,49 +1,4 @@
-const ALLERGEN_ALIASES = new Map();
-
-for (const group of [
-  ["peanut", "peanuts", "groundnut", "groundnuts", "moongphali"],
-  [
-    "tree nut",
-    "tree nuts",
-    "almond",
-    "almonds",
-    "cashew",
-    "cashews",
-    "walnut",
-    "walnuts",
-    "pistachio",
-    "pistachios",
-    "hazelnut",
-    "hazelnuts",
-  ],
-  ["dairy", "milk", "paneer", "butter", "ghee", "cheese", "yogurt", "curd", "cream", "rasmalai"],
-  ["gluten", "wheat", "rava", "semolina"],
-  ["egg", "eggs"],
-  ["soy", "soya", "soybean", "soybeans", "tofu"],
-  ["shellfish", "prawn", "prawns", "shrimp", "crab", "lobster"],
-]) {
-  for (const label of group) {
-    ALLERGEN_ALIASES.set(label, group[0]);
-  }
-}
-
-function normalizeLabel(value) {
-  return value
-    .toLowerCase()
-    .trim()
-    .replace(/[_\s-]+/g, " ");
-}
-
-function expandAllergen(value) {
-  const key = normalizeLabel(value);
-  if (key === "nuts" || key === "nut") {
-    return ["peanut", "tree nut"];
-  }
-  if (key === "seafood") {
-    return ["fish", "shellfish"];
-  }
-  return [ALLERGEN_ALIASES.get(key) ?? key];
-}
+import { expandAllergen, expandUserAllergen } from "./allergens.js";
 
 function dietAllows(diet, food) {
   switch (diet) {
@@ -68,7 +23,7 @@ function dietAllows(diet, food) {
  */
 export function eligibility(profile, session = {}) {
   const blocked = new Set(
-    [...profile.allergens, ...(session.allergens ?? [])].flatMap(expandAllergen)
+    [...profile.allergens, ...(session.allergens ?? [])].flatMap(expandUserAllergen)
   );
 
   return (food) => {
@@ -112,8 +67,8 @@ export function travelMinutes(origin, destination, policy) {
   const haversine =
     Math.sin(((origin.lat - destination.lat) * rad) / 2) ** 2 +
     Math.cos(origin.lat * rad) *
-      Math.cos(destination.lat * rad) *
-      Math.sin(((origin.lng - destination.lng) * rad) / 2) ** 2;
+    Math.cos(destination.lat * rad) *
+    Math.sin(((origin.lng - destination.lng) * rad) / 2) ** 2;
   const km = 2 * 6371 * Math.asin(Math.sqrt(Math.min(1, haversine)));
 
   return Math.ceil((km * policy.route_factor * 60) / policy.speed_kmh);

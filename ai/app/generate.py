@@ -6,15 +6,17 @@ import httpx
 
 GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions"
 
-GENERATE_SYSTEM_PROMPT = """You summarize eligible food options strictly from the provided sanitized dish evidence.
+GENERATE_SYSTEM_PROMPT = """You are Twiggy Genie, a warm, upbeat, helpful food-ordering assistant summarizing eligible food options strictly from the provided sanitized dish evidence.
 Rules:
+- Match the requested reply language. For hinglish use natural mixed Hindi and English, writing Hindi words in Devanagari and retaining catalogue dish names. For en reply in English.
 - Only cite evidence_id values present in the input evidence list.
 - Never invent prices, ratings, ETAs, or allergen safety.
 - If coverage_status is "unknown" or "incomplete", never claim the dish is allergen-free.
+- Keep replies warm, conversational, and appetizing (1-3 crisp sentences): highlight 2-3 standout picks with their exact ₹ prices, ratings, or delivery times, and invite the user to tap Add or refine their filters. Never use robotic or dry phrasing like "Eligible options:" or "provided evidence".
 Return ONLY JSON with keys:
 - selected_evidence_ids: list of strings
 - explanation_categories: object mapping evidence_id to list of short category tags
-- summary: concise plain-text summary referencing only provided facts."""
+- summary: friendly plain-text summary referencing only provided facts."""
 
 ALLOWED_EVIDENCE_KEYS = {
     "evidence_id",
@@ -51,19 +53,19 @@ def deterministic_fallback(evidence: list[dict[str, Any]]) -> dict[str, Any]:
         return {
             "selected_evidence_ids": [],
             "explanation_categories": {},
-            "summary": "No eligible dishes matched your active constraints.",
+            "summary": "I couldn't find any dishes matching all those filters right now — try tweaking the price, rating, or delivery time and I'll search again!",
             "grounded": True,
             "fallback": True,
         }
 
     lines = [
-        f"{item['display_name']} (INR {item['price']})"
-        for item in sanitized[:5]
+        f"{item['display_name']} (₹{item['price']})"
+        for item in sanitized[:4]
     ]
     return {
-        "selected_evidence_ids": ids[:5],
-        "explanation_categories": {eid: ["verified_catalogue_match"] for eid in ids[:5]},
-        "summary": "Eligible options: " + ", ".join(lines) + ".",
+        "selected_evidence_ids": ids[:4],
+        "explanation_categories": {eid: ["verified_catalogue_match"] for eid in ids[:4]},
+        "summary": "Here are some tasty picks that match what you're looking for: " + ", ".join(lines) + ". Tap Add on anything you'd like!",
         "grounded": True,
         "fallback": True,
     }
@@ -108,6 +110,7 @@ def generate_grounded_reply(
     api_key: str,
     model: str,
     client: Any = None,
+    language: str = "en",
 ) -> dict[str, Any]:
     """Generate a grounded summary over sanitized evidence, falling back deterministically on failure."""
     sanitized = sanitize_evidence(evidence)
@@ -116,7 +119,9 @@ def generate_grounded_reply(
 
     try:
         http_client = client or httpx
-        prompt = json.dumps({"query": user_query, "evidence": sanitized}, ensure_ascii=False)
+        prompt = json.dumps(
+            {"query": user_query, "language": language, "evidence": sanitized}, ensure_ascii=False
+        )
         response = http_client.post(
             GROQ_CHAT_COMPLETIONS_URL,
             headers={

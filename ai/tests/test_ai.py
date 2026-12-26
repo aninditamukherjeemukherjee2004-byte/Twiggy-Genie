@@ -25,6 +25,22 @@ def test_validate_intent_delta_rejects_hallucinated_span() -> None:
         validate_intent_delta(payload, "find biryani without peanuts")
 
 
+def test_validate_intent_delta_rescues_supported_filters_from_unresolved_terms() -> None:
+    payload = {
+        "action": "search",
+        "positive_query": "dosa",
+        "limits": [{"amount": 250, "comparison": "lt", "scope": "unit"}],
+        "evidence_spans": [{"field": "positive_query", "text": "dosa"}],
+        "unresolved_terms": ["rating above 4.0"],
+    }
+    cleaned = validate_intent_delta(
+        payload, "find me dosa  with rating above 4.0 and less than 250"
+    )
+    assert cleaned["action"] == "search"
+    assert cleaned["unresolved_terms"] == []
+    assert {"attribute": "min_rating", "value": "4.0"} in cleaned["preference_changes"]
+
+
 def test_interpret_turn_with_mock_client() -> None:
     valid = {
         "action": "search",

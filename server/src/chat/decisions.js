@@ -1,14 +1,19 @@
 import { randomUUID } from "node:crypto";
+import { localize } from "./language.js";
 
 /**
  * Process an explicit user decision (accept or decline) against a pending approval or challenge.
  */
-export async function handleDecision({ conversation, decision, mcpClient, emit }) {
+export async function handleDecision({ conversation, decision, mcpClient, emit, language }) {
   const pending = conversation.pendingAction;
   if (!pending || pending.pendingActionId !== decision.pending_action_id) {
     emit("error", {
       code: "INVALID_PENDING_ACTION",
-      safe_message: "Pending action is missing or superseded.",
+      safe_message: localize(
+        language,
+        "Pending action is missing or superseded.",
+        "इस order preview की confirmation अब valid नहीं है। नया preview खोलें।"
+      ),
       retryable: false,
       recovery_action: "Request a fresh order preview before confirming.",
     });
@@ -18,7 +23,11 @@ export async function handleDecision({ conversation, decision, mcpClient, emit }
   if (decision.choice === "decline") {
     conversation.pendingAction = null;
     emit("message", {
-      text: "Order confirmation declined. Your cart remains open for edits.",
+      text: localize(
+        language,
+        "No worries — I didn't place the order. Your cart is still right there whenever you want to tweak it!",
+        "कोई बात नहीं — order place नहीं किया। आपका cart अभी भी तैयार है, आप कभी भी बदलाव कर सकते हैं।"
+      ),
       grounded: true,
     });
     return;
@@ -72,7 +81,11 @@ export async function handleDecision({ conversation, decision, mcpClient, emit }
       expected_turn_version: conversation.turnVersion,
     });
     emit("message", {
-      text: `This order totals INR ${body.amount}, which exceeds the high-value threshold. Please confirm again to place it.`,
+      text: localize(
+        language,
+        `This order totals INR ${body.amount}, which exceeds the high-value threshold. Please confirm again to place it.`,
+        `Order का total ${body.amount} रुपये है। Order place करने के लिए एक बार फिर confirm करें।`
+      ),
       grounded: true,
     });
     return;
@@ -81,7 +94,11 @@ export async function handleDecision({ conversation, decision, mcpClient, emit }
   conversation.pendingAction = null;
   emit("snapshot", { kind: "order", order: body }, body.status_version);
   emit("message", {
-    text: `Order ${body.order_id} placed for INR ${body.total} (ETA ${body.eta_minutes} min).`,
+    text: localize(
+      language,
+      `Your order is placed! Total is ₹${body.total} with an estimated delivery of ~${body.eta_minutes} min — you can follow every step live below.`,
+      `आपका order place हो गया है! Total ₹${body.total} है और delivery लगभग ${body.eta_minutes} मिनट में हो जाएगी।`
+    ),
     grounded: true,
   });
 }

@@ -24,7 +24,7 @@ export async function sweepDueOrders(now = new Date()) {
  * @param {number} [intervalMs]
  * @returns {{ stop: () => void }}
  */
-export function startOrderWorker(intervalMs = 5000) {
+export function startOrderWorker(intervalMs = 2000) {
   const timer = setInterval(() => {
     sweepDueOrders().catch(() => {});
   }, intervalMs);

@@ -55,6 +55,32 @@ export async function checkGenie(baseUrl) {
     return parseSseEvents(await res.text());
   }
 
+  const rasmalaiUser = await fetch(`${api}eval/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ diet: "veg", city: "Bengaluru", allergens: [], budget: 5000 }),
+  });
+  const rasmalaiToken = (await rasmalaiUser.json()).token;
+  async function rasmalaiTurn(message) {
+    const response = await fetch(`${api}chat/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${rasmalaiToken}` },
+      body: JSON.stringify({ turn_id: "rasmalai", expected_turn_version: 0, message }),
+    });
+    expect(response.status).toBe(200);
+    return parseSseEvents(await response.text());
+  }
+  const ambiguous = await rasmalaiTurn("add spice kitchen 79 's rasmalai of 186 to the cart");
+  const options = ambiguous.find((event) => event.payload.kind === "menu");
+  expect(options.payload.result.dishes.map((dish) => dish.dish_id)).toEqual(["D1951", "D1965"]);
+  expect(ambiguous.some((event) => event.payload.kind === "cart")).toBe(false);
+  const specific = await rasmalaiTurn(
+    "add Spice Kitchen 79’s Rasmalai (Combo) of ₹186 to the cart"
+  );
+  const updated = specific.find((event) => event.payload.kind === "cart");
+  expect(updated.payload.cart.items).toMatchObject([{ dish_id: "D1965", quantity: 1 }]);
+  expect(updated.payload.cart.total).toBe(186);
+
   // 1. Search turn via Genie SSE -> creates conversation & runs search_restaurants via MCP
   const searchEvents = await streamTurn({
     turn_id: "genie-t1",
@@ -65,7 +91,9 @@ export async function checkGenie(baseUrl) {
   expect(receipt1).toBeTruthy();
   const conversationId = receipt1.conversation_id;
   expect(
-    searchEvents.some((e) => e.event_type === "tool_summary" && e.payload.tool === "search_restaurants")
+    searchEvents.some(
+      (e) => e.event_type === "tool_summary" && e.payload.tool === "search_restaurants"
+    )
   ).toBe(true);
 
   // 2. Add high-value quantity via Genie SSE
@@ -77,7 +105,9 @@ export async function checkGenie(baseUrl) {
     message: `add ${vegDish.id} x${qty}`,
   });
   expect(
-    addEvents.some((e) => e.event_type === "tool_summary" && e.payload.tool === "add_to_cart" && e.payload.ok)
+    addEvents.some(
+      (e) => e.event_type === "tool_summary" && e.payload.tool === "add_to_cart" && e.payload.ok
+    )
   ).toBe(true);
 
   // 3. Preview turn -> emits decision_request
@@ -140,11 +170,26 @@ export async function checkGenie(baseUrl) {
       choice: "accept",
     },
   });
-  const orderSnap = stage2Events.find((e) => e.event_type === "snapshot" && e.payload.kind === "order");
+  const orderSnap = stage2Events.find(
+    (e) => e.event_type === "snapshot" && e.payload.kind === "order"
+  );
   expect(orderSnap).toBeTruthy();
   expect(orderSnap.payload.order.status).toBe("PLACED");
 
-  // 7. Turn replay endpoint returns persisted events
+  // 7. Track latest active order without requiring order UUID
+  const trackEvents = await streamTurn({
+    conversation_id: conversationId,
+    turn_id: "genie-t8",
+    expected_turn_version: 7,
+    message: "track my order",
+  });
+  const trackedSnap = trackEvents.find(
+    (e) => e.event_type === "snapshot" && e.payload.kind === "order"
+  );
+  expect(trackedSnap).toBeTruthy();
+  expect(trackedSnap.payload.order.order_id).toBe(orderSnap.payload.order.order_id);
+
+  // 8. Turn replay endpoint returns persisted events
   const replayRes = await fetch(`${api}conversations/${conversationId}/turns/genie-t7`, {
     headers: { Authorization: `Bearer ${token}` },
   });

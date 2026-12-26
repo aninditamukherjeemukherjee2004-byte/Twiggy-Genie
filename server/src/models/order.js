@@ -32,6 +32,8 @@ const orderSchema = new Schema(
     status: { ...orderStatusField, default: "PLACED" },
     statusVersion: { ...integerField(), default: 0 },
     etaMinutes: integerField(),
+    prepMinutes: { type: Number, min: 0 },
+    travelMinutes: { type: Number, min: 0 },
     placedAt: { type: Date, required: true, default: () => new Date() },
     history: {
       type: [historyEntrySchema],

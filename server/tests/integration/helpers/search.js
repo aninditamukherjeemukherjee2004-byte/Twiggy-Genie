@@ -50,8 +50,30 @@ export async function checkSearch(baseUrl) {
 
   const path = "dishes?restaurantId=R001&q=mysore";
   const dish = (await getJson(path)).dishes.find((item) => item.id === "D0001");
+  expect(dish.travelMinutes + dish.prep_minutes).toBe(dish.etaMinutes);
   expect((await getJson(`${path}&maxEta=${dish.etaMinutes}`)).dishes).toContainEqual(dish);
   expect((await getJson(`${path}&maxEta=${dish.etaMinutes - 1}`)).dishes).not.toContainEqual(dish);
+
+  const nonvegSession = await fetch(`${api}eval/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      diet: "nonveg",
+      city: "Bengaluru",
+      allergens: [],
+      budget: 1000,
+    }),
+  });
+  const { token: nonvegToken } = await nonvegSession.json();
+  const vegFiltered = await fetch(`${api}dishes?veg=true`, {
+    headers: { Authorization: `Bearer ${nonvegToken}` },
+  });
+  expect(vegFiltered.status).toBe(200);
+  const vegBody = await vegFiltered.json();
+  expect(vegBody.dishes.length).toBeGreaterThan(0);
+  for (const item of vegBody.dishes) {
+    expect(item.veg_type).toBe("veg");
+  }
 
   await getJson("restaurants/R013/menu", 404);
   await getJson("restaurants/R999/menu", 404);

@@ -1,7 +1,8 @@
 """Private FastAPI worker for intent extraction, embeddings, and grounded generation."""
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException
+import httpx
 from pydantic import BaseModel, Field
 
 from .config import Settings
@@ -9,6 +10,7 @@ from .contracts import CONTRACT_DIGEST
 from .embeddings import embed_texts
 from .generate import generate_grounded_reply
 from .interpret import InterpretationError, interpret_turn
+from .voice import voice_routes
 
 
 class EmbedRequest(BaseModel):
@@ -24,11 +26,13 @@ class InterpretRequest(BaseModel):
 class GenerateRequest(BaseModel):
     query: str = Field(min_length=1, max_length=500)
     evidence: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
+    language: Literal["en", "hinglish"] = "en"
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Twiggy Genie AI Worker", version="1.0.0")
     cfg = settings or Settings()
+    app.include_router(voice_routes(cfg))
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -63,6 +67,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return {"intent": intent, "contract_digest": CONTRACT_DIGEST}
         except InterpretationError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except httpx.HTTPStatusError as exc:
+            status = 429 if exc.response.status_code == 429 else 503
+            raise HTTPException(status_code=status, detail="Interpreter unavailable") from exc
         except Exception as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
 
@@ -73,6 +80,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             req.evidence,
             api_key=cfg.groq_api_key.get_secret_value(),
             model=cfg.groq_model,
+            language=req.language,
         )
 
     return app

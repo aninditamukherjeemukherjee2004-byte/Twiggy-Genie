@@ -35,19 +35,20 @@ export function deterministicEvidenceSummary(evidence) {
     return {
       selected_evidence_ids: [],
       explanation_categories: {},
-      summary: "No eligible dishes matched your active constraints.",
+      summary:
+        "I couldn't find any dishes matching all those filters right now — try adjusting your price, rating, or delivery time and I'll look again!",
       grounded: true,
       fallback: true,
     };
   }
 
-  const top = eligible.slice(0, 5);
+  const top = eligible.slice(0, 4);
   return {
     selected_evidence_ids: top.map((item) => item.evidence_id),
     explanation_categories: Object.fromEntries(
       top.map((item) => [item.evidence_id, ["verified_catalogue_match"]])
     ),
-    summary: `Eligible options: ${top.map((item) => `${item.display_name} (INR ${item.price})`).join(", ")}.`,
+    summary: `Here are some great picks that fit your cravings: ${top.map((item) => `${item.display_name} (₹${item.price})`).join(", ")}. Tap Add on anything you'd like!`,
     grounded: true,
     fallback: true,
   };

@@ -6,6 +6,7 @@ import { handleDecision } from "../chat/decisions.js";
 import { createEventStream } from "../chat/events.js";
 import { authenticate } from "../middleware/auth.js";
 import { Conversation } from "../models/index.js";
+import { detectReplyLanguage } from "../chat/language.js";
 
 const idText = z.string().trim().min(1).max(128);
 
@@ -23,6 +24,7 @@ const turnSchema = z
     expected_turn_version: z.int().nonnegative(),
     message: z.string().trim().min(1).max(2000).optional(),
     decision: decisionSchema.optional(),
+    language: z.enum(["en", "hinglish"]).optional(),
   })
   .refine((t) => Boolean(t.message) !== Boolean(t.decision), {
     message: "Provide exactly one of message or decision",
@@ -37,6 +39,7 @@ export function chatRoutes(tokenService, sessionService, allowedOrigin, settings
 
   router.post("/chat/stream", requireAuth, async (req, res) => {
     const input = turnSchema.parse(req.body);
+    const language = input.language ?? detectReplyLanguage(input.message);
     const user = res.locals.user;
     const requestId = res.locals.requestId ?? randomUUID();
 
@@ -116,12 +119,32 @@ export function chatRoutes(tokenService, sessionService, allowedOrigin, settings
       Connection: "keep-alive",
     });
 
-    const { emit } = createEventStream({
+    const { emit: emitEvent } = createEventStream({
       res,
       conversation,
       turnRecord: savedTurn,
       requestId,
     });
+    const emit = (type, payload, revision) => {
+      if (type === "error" && language === "hinglish") {
+        emitEvent(
+          type,
+          {
+            ...payload,
+            language,
+            safe_message:
+              "Genie अभी request पूरी नहीं कर पाया। नीचे details देखें। " + payload.safe_message,
+          },
+          revision
+        );
+      } else {
+        emitEvent(
+          type,
+          type === "message" || type === "error" ? { ...payload, language } : payload,
+          revision
+        );
+      }
+    };
 
     emit(
       "turn_receipt",
@@ -142,6 +165,7 @@ export function chatRoutes(tokenService, sessionService, allowedOrigin, settings
             decision: input.decision,
             mcpClient,
             emit,
+            language,
           });
         } finally {
           await close();
@@ -154,6 +178,7 @@ export function chatRoutes(tokenService, sessionService, allowedOrigin, settings
           requestId,
           settings,
           emit,
+          language,
         });
       }
     } catch (err) {

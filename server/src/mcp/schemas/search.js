@@ -21,10 +21,5 @@ export const searchShape = {
 
 export const menuShape = {
   restaurant_id: idText,
-  query: z.string().trim().min(1).max(200).optional(),
-  diet: z.enum(["veg", "jain", "eggetarian", "nonveg"]).optional(),
-  excluded_allergens: z.array(z.string().trim().min(1).max(64)).max(50).optional(),
-  max_price: moneyNumber.optional(),
-  max_eta: z.int().nonnegative().optional(),
-  cursor: z.string().trim().min(1).max(256).optional(),
+  ...searchShape,
 };

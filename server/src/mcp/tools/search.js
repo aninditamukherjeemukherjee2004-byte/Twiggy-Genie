@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { Cart } from "../../models/index.js";
+import { resolveAllergens } from "../../services/commerce/allergens.js";
 import {
   effectiveRestrictions,
+  evaluateCart,
   intersectDiet,
   serializeLimits,
 } from "../../services/commerce/pricing.js";
-import { search } from "../../services/commerce/search.js";
+import { findAllergenExclusions, search } from "../../services/commerce/search.js";
 import { registerSearchContext } from "../../services/search/contexts.js";
 import { buildDishEvidence } from "../../services/search/evidence.js";
 import { createQdrantClient } from "../../services/search/index.js";
@@ -30,14 +32,23 @@ export function registerSearchTools(server, { user, settings, wrap }) {
         cart = await Cart.create({ userId: user._id });
       }
       const effective = effectiveRestrictions(user, cart.constraints);
-      const requestedDiet = args.veg_only ? "veg" : args.diet;
+      const requestedDiet = args.veg_only
+        ? intersectDiet(args.diet ?? "veg", "veg")
+        : args.diet;
       const mergedDiet = intersectDiet(effective.diet, requestedDiet);
-      const mergedAllergens = [
-        ...new Set([
+      const aiEmbedFn = settings.AI_SERVICE_URL
+        ? createHttpEmbedder(
+            settings.AI_SERVICE_URL,
+            settings.operations.retry.read.dependency_timeout_ms
+          )
+        : null;
+      const mergedAllergens = await resolveAllergens(
+        [
           ...effective.allergens,
           ...(args.excluded_allergens ?? []).map((a) => a.toLowerCase().trim()),
-        ]),
-      ].sort();
+        ],
+        { embedFn: aiEmbedFn }
+      );
       const mergedLimits = [...effective.limits];
       if (args.order_limit) {
         mergedLimits.push({
@@ -48,6 +59,12 @@ export function registerSearchTools(server, { user, settings, wrap }) {
         });
       }
 
+      let cartSubtotalPaise = 0;
+      if (args.purpose !== "browse" && cart.items.length > 0) {
+        const evaluated = await evaluateCart(user, cart, settings.operations.eta);
+        cartSubtotalPaise = evaluated.totalPaise;
+      }
+
       const filters = {
         q: args.query,
         cuisine: args.cuisine,
@@ -55,17 +72,16 @@ export function registerSearchTools(server, { user, settings, wrap }) {
         allergens: mergedAllergens,
         minRating: args.min_rating,
         maxPrice: args.max_price,
+        maxTotal: args.max_total,
+        quantity: args.quantity,
         maxEta: args.max_eta,
+        limits: mergedLimits,
+        cartRestaurantId: args.purpose !== "browse" ? cart.restaurantId : undefined,
+        cartSubtotalPaise,
       };
 
       const limit = args.limit ?? settings.operations.limits.page_size;
       const qdrantClient = createQdrantClient(settings);
-      const aiEmbedFn = settings.AI_SERVICE_URL
-        ? createHttpEmbedder(
-            settings.AI_SERVICE_URL,
-            settings.operations.retry.read.dependency_timeout_ms
-          )
-        : null;
 
       const raw = await hybridSearch({
         user,
@@ -87,7 +103,7 @@ export function registerSearchTools(server, { user, settings, wrap }) {
           };
           grouped.set(dish.restaurant_id, group);
         }
-        group.dishes.push(buildDishEvidence(dish, raw.revision));
+        group.dishes.push(buildDishEvidence(dish, raw.revision, dish.travelMinutes));
       }
 
       const hasRestrictions = Boolean(
@@ -110,9 +126,19 @@ export function registerSearchTools(server, { user, settings, wrap }) {
         contextId = ctx.contextId;
       }
 
+      const needle = args.query?.trim().toLowerCase();
+      const hasLexicalMatch = needle
+        ? raw.dishes.some((dish) => dish.name.toLowerCase().includes(needle))
+        : true;
+      const allergenExclusions =
+        needle && !hasLexicalMatch && mergedAllergens.length
+          ? await findAllergenExclusions(user, { ...filters, allergens: mergedAllergens })
+          : null;
+
       return {
         restaurants: [...grouped.values()],
         ...(contextId ? { context_id: contextId } : {}),
+        ...(allergenExclusions ? { allergen_exclusions: allergenExclusions } : {}),
         applied_constraints: {
           diet: mergedDiet,
           allergens: mergedAllergens,
@@ -133,15 +159,49 @@ export function registerSearchTools(server, { user, settings, wrap }) {
     wrap(z.strictObject(menuShape), async (args) => {
       const cart = await Cart.findOne({ userId: user._id });
       const effective = effectiveRestrictions(user, cart?.constraints);
+      const requestedDiet = args.veg_only
+        ? intersectDiet(args.diet ?? "veg", "veg")
+        : args.diet;
+      const mergedDiet = intersectDiet(effective.diet, requestedDiet);
+      const mergedLimits = [...effective.limits];
+      if (args.order_limit) {
+        mergedLimits.push({
+          amountPaise: Math.round(args.order_limit.amount * 100),
+          comparison: args.order_limit.comparison,
+          scope: args.order_limit.scope,
+          ...(args.order_limit.diners !== undefined ? { diners: args.order_limit.diners } : {}),
+        });
+      }
+      let cartSubtotalPaise = 0;
+      if (args.purpose !== "browse" && cart?.items?.length) {
+        const evaluated = await evaluateCart(user, cart, settings.operations.eta);
+        cartSubtotalPaise = evaluated.totalPaise;
+      }
+      const aiEmbedFn = settings.AI_SERVICE_URL
+        ? createHttpEmbedder(
+            settings.AI_SERVICE_URL,
+            settings.operations.retry.read.dependency_timeout_ms
+          )
+        : null;
       const res = await search(
         user,
         {
           restaurantId: args.restaurant_id,
           q: args.query,
-          diet: args.diet ?? effective.diet,
-          allergens: [...new Set([...effective.allergens, ...(args.excluded_allergens ?? [])])],
+          cuisine: args.cuisine,
+          minRating: args.min_rating,
+          diet: mergedDiet,
+          allergens: await resolveAllergens(
+            [...effective.allergens, ...(args.excluded_allergens ?? [])],
+            { embedFn: aiEmbedFn }
+          ),
           maxPrice: args.max_price,
+          maxTotal: args.max_total,
+          quantity: args.quantity,
           maxEta: args.max_eta,
+          limits: mergedLimits,
+          cartRestaurantId: args.purpose !== "browse" ? cart?.restaurantId : undefined,
+          cartSubtotalPaise,
         },
         "menu",
         settings.operations.eta
@@ -155,11 +215,12 @@ export function registerSearchTools(server, { user, settings, wrap }) {
         });
       }
 
+      const items = args.limit ? res.items.slice(0, args.limit) : res.items;
       return {
         restaurant_id: res.restaurant.id,
         name: res.restaurant.name,
         open_status: res.restaurant.is_open ? "open" : "closed",
-        dishes: res.items.map((dish) => buildDishEvidence(dish, res.revision)),
+        dishes: items.map((dish) => buildDishEvidence(dish, res.revision, dish.travelMinutes)),
         catalogue_revision: res.revision,
       };
     })

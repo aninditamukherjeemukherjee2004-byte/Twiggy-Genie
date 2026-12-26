@@ -94,6 +94,22 @@ export async function checkMcp(baseUrl) {
     expect(commerceValidators.get("MenuResult")(menuRes.structuredContent)).toBe(true);
 
     const chosenDish = menuRes.structuredContent.dishes[0];
+    expect(chosenDish.travel_minutes + chosenDish.prep_minutes).toBe(chosenDish.eta_minutes);
+
+    const cappedSearch = await clientA.callTool({
+      name: "search_restaurants",
+      arguments: {
+        purpose: "browse",
+        order_limit: { amount: 250, comparison: "lt", scope: "unit" },
+      },
+    });
+    expect(cappedSearch.isError).not.toBe(true);
+    for (const rest of cappedSearch.structuredContent.restaurants) {
+      for (const dish of rest.dishes) {
+        expect(dish.price).toBeLessThan(250);
+      }
+    }
+
     const addRes = await clientA.callTool({
       name: "add_to_cart",
       arguments: { dish_id: chosenDish.dish_id, quantity: 1 },

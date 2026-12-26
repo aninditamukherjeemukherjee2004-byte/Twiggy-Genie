@@ -1,3 +1,4 @@
+import { resolveAllergens } from "../commerce/allergens.js";
 import { search } from "../commerce/search.js";
 
 /**
@@ -25,7 +26,7 @@ export function reciprocalRankFusion(rankedLists, k = 60) {
  * Call the private AI worker /embed endpoint.
  */
 export function createHttpEmbedder(aiServiceUrl, timeoutMs = 3000) {
-  return async (texts) => {
+  const embedder = async (texts) => {
     const res = await fetch(`${aiServiceUrl}/embed`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -37,6 +38,8 @@ export function createHttpEmbedder(aiServiceUrl, timeoutMs = 3000) {
     }
     return res.json();
   };
+  embedder.cacheKey = aiServiceUrl;
+  return embedder;
 }
 
 /**
@@ -52,7 +55,15 @@ export async function hybridSearch({
   aiEmbedFn = null,
 }) {
   // Always compute the authoritative eligible pool from MongoDB first.
-  const structuredFilters = { ...filters };
+  const resolvedAllergens = aiEmbedFn
+    ? await resolveAllergens([...user.allergens, ...(filters.allergens ?? [])], {
+        embedFn: aiEmbedFn,
+      })
+    : filters.allergens;
+  const structuredFilters = {
+    ...filters,
+    ...(resolvedAllergens !== undefined ? { allergens: resolvedAllergens } : {}),
+  };
   const exactPool = await search(user, { ...structuredFilters, q: undefined }, "dishes", settings.operations.eta);
   const eligibleById = new Map(exactPool.dishes.map((dish) => [dish.id, dish]));
 

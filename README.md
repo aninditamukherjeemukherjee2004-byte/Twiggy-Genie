@@ -1,5 +1,11 @@
 # Twiggy Genie
 
+## Hinglish chat and voice
+
+Set `AI_SERVICE_URL=http://127.0.0.1:8000` in `server/.env` and use a Groq Free account key in `ai/.env`. Add `SARVAM_API_KEY` from a Sarvam account using its free signup credits to enable the cloud voice. Restart the Node server and AI worker after changing their settings.
+
+In Genie chat, tap the microphone, speak in English or Hinglish, then stop and review the transcript before sending. Genie reads replies to voice requests aloud unless autoplay is off. Use Play reply to listen on demand. If Sarvam is unavailable, playback uses a matching browser voice when available. If transcription is unavailable or its quota is used up, type in the same chat box.
+
 The Express service supports MongoDB Atlas, catalogue seeding and database health checks. Commerce routes and end-to-end evaluations are pending.
 
 ## Local setup

@@ -65,11 +65,31 @@ export async function checkCommerce(baseUrl) {
     return { status: res.status, body: await res.json() };
   }
 
-  // 1. Empty cart
+  // 1. Empty cart & closed-restaurant direct-add rejection
   const empty = await req(tokenA, "GET", "cart");
   expect(empty.status).toBe(200);
   expect(commerceValidators.get("Cart")(empty.body)).toBe(true);
   expect(empty.body.can_preview).toBe(false);
+
+  const closedRestaurant = await db.restaurants.findOne({
+    revision: head.revision,
+    city: "Bengaluru",
+    is_open: false,
+  });
+  expect(closedRestaurant).toBeTruthy();
+  const closedDish = await db.dishes.findOne({
+    revision: head.revision,
+    restaurant_id: closedRestaurant.id,
+    veg_type: "veg",
+  });
+  if (closedDish) {
+    const closedAdd = await req(tokenA, "POST", "cart/items", {
+      dish_id: closedDish.id,
+      quantity: 1,
+    });
+    expect(closedAdd.status).toBe(422);
+    expect(closedAdd.body.code).toBe("CART_POLICY_VIOLATION");
+  }
 
   // 2. Add, idempotent replay, fingerprint mismatch, mixed restaurant rejection
   const addOp = "op-add-1";
@@ -199,19 +219,46 @@ export async function checkCommerce(baseUrl) {
   expect(hvOrder.status).toBe(201);
   expect(commerceValidators.get("Order")(hvOrder.body)).toBe(true);
 
-  // Backdate deadlines past OUT_FOR_DELIVERY and verify cancel loses at dispatch boundary
-  const past = new Date(Date.now() - 10_000);
+  // Sequential lifecycle steps PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED
+  const stepBase = Date.now();
   await Order.updateOne(
     { orderId: hvOrder.body.order_id },
     {
       $set: {
-        nextTransitionAt: new Date(past.getTime() - 3000),
+        nextTransitionAt: new Date(stepBase - 100),
         deadlines: [
-          { status: "ACCEPTED", at: new Date(past.getTime() - 3000) },
-          { status: "PREPARING", at: new Date(past.getTime() - 2000) },
-          { status: "OUT_FOR_DELIVERY", at: new Date(past.getTime() - 1000) },
-          { status: "DELIVERED", at: new Date(Date.now() + 60_000) },
+          { status: "ACCEPTED", at: new Date(stepBase - 100) },
+          { status: "PREPARING", at: new Date(stepBase + 30_000) },
+          { status: "OUT_FOR_DELIVERY", at: new Date(stepBase + 60_000) },
+          { status: "DELIVERED", at: new Date(stepBase + 90_000) },
         ],
+      },
+    }
+  );
+  const accepted = await req(tokenA, "GET", `orders/${hvOrder.body.order_id}`);
+  expect(accepted.body.status).toBe("ACCEPTED");
+  expect(accepted.body.cancellable).toBe(true);
+
+  await Order.updateOne(
+    { orderId: hvOrder.body.order_id },
+    {
+      $set: {
+        nextTransitionAt: new Date(stepBase - 50),
+        "deadlines.1.at": new Date(stepBase - 50),
+      },
+    }
+  );
+  const preparing = await req(tokenA, "GET", `orders/${hvOrder.body.order_id}`);
+  expect(preparing.body.status).toBe("PREPARING");
+  expect(preparing.body.cancellable).toBe(true);
+
+  // Advance to OUT_FOR_DELIVERY and verify cancel loses at dispatch boundary
+  await Order.updateOne(
+    { orderId: hvOrder.body.order_id },
+    {
+      $set: {
+        nextTransitionAt: new Date(stepBase - 25),
+        "deadlines.2.at": new Date(stepBase - 25),
       },
     }
   );
