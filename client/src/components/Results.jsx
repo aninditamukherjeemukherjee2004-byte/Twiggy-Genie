@@ -56,8 +56,18 @@ function Dish({ dish, context, selected }) {
           </span>
           {dish.jain_status && <span>Jain-friendly</span>}
           {dish.rating != null && <span>★ {dish.rating}</span>}
-          {dish.eta_minutes != null && <span>ETA {dish.eta_minutes} min</span>}
         </div>
+        {dish.eta_minutes != null && (
+          <div className="dish-time">
+            <Icon name="scooter" size={17} />
+            <strong>{dish.eta_minutes} min</strong>
+            {dish.prep_minutes != null && dish.travel_minutes != null && (
+              <span>
+                {dish.prep_minutes} prep + {dish.travel_minutes} travel
+              </span>
+            )}
+          </div>
+        )}
         <details>
           <summary>Allergens &amp; details</summary>
           <p>
@@ -69,7 +79,6 @@ function Dish({ dish, context, selected }) {
             . Check with the restaurant about ingredients and cross-contact.
           </p>
           {dish.spice != null && <p>Spice level · {dish.spice}/5</p>}
-          {dish.prep_minutes != null && <p>Preparation · {dish.prep_minutes} min</p>}
         </details>
       </div>
       {item ? (

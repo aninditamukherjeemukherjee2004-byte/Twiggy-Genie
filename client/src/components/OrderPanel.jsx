@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ORDER_STEPS } from "../features/chat/turn.js";
 import { useApp } from "../state.jsx";
 import { Icon, money } from "./UI.jsx";
@@ -9,8 +9,7 @@ export function Summary({ value }) {
       {value.items.map((item) => (
         <div key={item.dish_id}>
           <span>
-            {item.quantity} × {item.name}{" "}
-            <small className="dish-id">({item.dish_id})</small>
+            {item.quantity} × {item.name} <small className="dish-id">({item.dish_id})</small>
           </span>
           <span>{money(item.line_total)}</span>
         </div>
@@ -38,6 +37,46 @@ const STAGE_DETAILS = [
   ["bag", "Your order has arrived."],
 ];
 
+export function DeliveryTime({ value }) {
+  const {
+    eta_minutes: total,
+    prep_minutes: prep,
+    travel_minutes: travel,
+    delivery_at: delivery,
+  } = value;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!delivery) return;
+    const timer = setInterval(() => setNow(Date.now()), 10000);
+    return () => clearInterval(timer);
+  }, [delivery]);
+  const left = delivery ? Math.min(total, Math.ceil((Date.parse(delivery) - now) / 60000)) : null;
+  return (
+    <div className="delivery-time">
+      <div className="row">
+        <strong>{left === null ? "Delivery estimate" : "Time remaining"}</strong>
+        <b>{left === null ? total + " min" : left > 0 ? left + " min" : "Due now"}</b>
+      </div>
+      {prep != null && travel != null && (
+        <>
+          {delivery && <small>Original estimate · {total} min</small>}
+          <div className="duration-track" aria-hidden="true">
+            <span style={{ width: (total ? (100 * prep) / total : 0) + "%" }} />
+          </div>
+          <div className="duration-labels">
+            <span>
+              <Icon name="cooking" size={16} /> {prep} min prep
+            </span>
+            <span>
+              <Icon name="scooter" size={16} /> {travel} min travel
+            </span>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function Receipt({ order }) {
   const { busy, cancelOrder } = useApp();
   const [confirm, setConfirm] = useState(false);
@@ -58,6 +97,9 @@ export function Receipt({ order }) {
         )}
       </div>
       <small>Order #{order.order_id}</small>
+      {order.eta_minutes != null && !["CANCELLED", "DELIVERED"].includes(order.status) && (
+        <DeliveryTime value={order} />
+      )}
       <div className="order-scene" data-stage={order.status} key={order.status} aria-hidden="true">
         <span className="order-scene-trail" />
         <span className="order-scene-icon">
@@ -92,9 +134,7 @@ export function Receipt({ order }) {
       {order.status === "DELIVERED" && (
         <p className="delivered-note">Order delivered — enjoy your meal!</p>
       )}
-      {order.eta_minutes != null && !["CANCELLED", "DELIVERED"].includes(order.status) && (
-        <p>Estimated delivery · {order.eta_minutes} min from order</p>
-      )}
+
       {order.cancellable &&
         (confirm ? (
           <div className="row">

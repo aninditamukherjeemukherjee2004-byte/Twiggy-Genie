@@ -133,15 +133,20 @@ test("rounded travel plus longest concurrent preparation", () => {
   expect(etaMinutes(7, [10, 20])).toBe(27);
 });
 
-test("lifecycle deadlines scale directly from prep time and distance-based travel time", () => {
+test.each([
+  [16, 12],
+  [1, 0],
+  [0, 5],
+  [2.5, 7],
+])("accept in five seconds, prepare for %i minutes and travel for %i", (prepMinutes, travelMinutes) => {
   const placedAt = new Date("2026-12-26T00:00:00.000Z");
-  const deadlines = buildDeadlines(placedAt, { prepMinutes: 16, travelMinutes: 12, etaMinutes: 28 }, 1000);
-  const offsetsSec = Object.fromEntries(
-    deadlines.map((d) => [d.status, (d.at.getTime() - placedAt.getTime()) / 1000])
-  );
-
-  expect(offsetsSec.ACCEPTED).toBe(4);
-  expect(offsetsSec.PREPARING).toBe(8);
-  expect(offsetsSec.OUT_FOR_DELIVERY).toBe(16);
-  expect(offsetsSec.DELIVERED).toBe(28);
+  const stages = buildDeadlines(placedAt, { prepMinutes, travelMinutes });
+  const acceptedAt = placedAt.getTime() + 5_000;
+  const dispatchAt = acceptedAt + prepMinutes * 60_000;
+  expect(stages).toEqual([
+    { status: "ACCEPTED", at: new Date(acceptedAt) },
+    { status: "PREPARING", at: new Date(acceptedAt) },
+    { status: "OUT_FOR_DELIVERY", at: new Date(dispatchAt) },
+    { status: "DELIVERED", at: new Date(dispatchAt + travelMinutes * 60_000) },
+  ]);
 });

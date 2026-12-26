@@ -71,6 +71,9 @@ const order = z.object({
   status_version: z.int(),
   placed_at: text,
   eta_minutes: amount,
+  prep_minutes: amount.optional(),
+  travel_minutes: amount.optional(),
+  delivery_at: text.optional(),
   next_transition_at: text.optional(),
   cancellable: flag,
 });

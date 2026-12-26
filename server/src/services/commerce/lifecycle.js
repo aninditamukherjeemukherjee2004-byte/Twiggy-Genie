@@ -4,6 +4,7 @@ import { canonicalFingerprint, lookupReceipt, storeReceipt } from "./receipts.js
 const CANCELLABLE_STATUSES = new Set(["PLACED", "ACCEPTED", "PREPARING"]);
 
 export function serializeOrder(order) {
+  const delivery = order.deadlines?.find((entry) => entry.status === "DELIVERED");
   return {
     order_id: order.orderId,
     status: order.status,
@@ -20,6 +21,9 @@ export function serializeOrder(order) {
     currency: "INR",
     placed_at: order.placedAt.toISOString(),
     eta_minutes: order.etaMinutes,
+    ...(order.prepMinutes != null ? { prep_minutes: order.prepMinutes } : {}),
+    ...(order.travelMinutes != null ? { travel_minutes: order.travelMinutes } : {}),
+    ...(delivery && order.status !== "CANCELLED" ? { delivery_at: delivery.at.toISOString() } : {}),
     ...(order.nextTransitionAt ? { next_transition_at: order.nextTransitionAt.toISOString() } : {}),
     cancellable: CANCELLABLE_STATUSES.has(order.status),
   };
@@ -42,8 +46,7 @@ export async function advanceDueTransitions(orderDoc, now = new Date()) {
   ) {
     const due = current.deadlines.filter(
       (entry) =>
-        entry.at <= now &&
-        !current.history.some((recorded) => recorded.status === entry.status)
+        entry.at <= now && !current.history.some((recorded) => recorded.status === entry.status)
     );
     if (!due.length) {
       break;

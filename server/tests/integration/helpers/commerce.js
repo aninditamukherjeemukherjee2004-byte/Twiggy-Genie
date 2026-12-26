@@ -89,6 +89,7 @@ export async function checkCommerce(baseUrl) {
     });
     expect(closedAdd.status).toBe(422);
     expect(closedAdd.body.code).toBe("CART_POLICY_VIOLATION");
+    expect(closedAdd.body.safe_message).toContain("closed");
   }
 
   // 2. Add, idempotent replay, fingerprint mismatch, mixed restaurant rejection
@@ -180,6 +181,14 @@ export async function checkCommerce(baseUrl) {
   const placed = raceResults.find((r) => r.status === 201).body;
   expect(commerceValidators.get("Order")(placed)).toBe(true);
   expect(placed.status).toBe("PLACED");
+  expect(placed.prep_minutes).toBe(preview.body.prep_minutes);
+  expect(placed.travel_minutes).toBe(preview.body.travel_minutes);
+  expect(placed.eta_minutes).toBe(placed.prep_minutes + placed.travel_minutes);
+  const acceptedAt = Date.parse(placed.placed_at) + 5_000;
+  expect(Date.parse(placed.next_transition_at)).toBe(acceptedAt);
+  expect(Date.parse(placed.delivery_at) - acceptedAt).toBe(
+    Math.round(r1Veg[1].prep_minutes * 60_000) + placed.travel_minutes * 60_000
+  );
 
   // Cart is rotated and empty after placement
   const afterCart = await req(tokenA, "GET", "cart");

@@ -1,3 +1,4 @@
+import { answerFromOrders, memoryIntent } from "./memory.js";
 import { Client } from "@modelcontextprotocol/sdk/client";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { randomUUID } from "node:crypto";
@@ -621,7 +622,7 @@ export async function handleMessageTurn({
     ].slice(0, 10);
   }
 
-  async function addDish(dishId, quantity, restaurantId) {
+  async function addDish(dishId, quantity, restaurantId, rememberedDish) {
     const result = await callMcp("add_to_cart", {
       dish_id: dishId,
       quantity,
@@ -648,7 +649,7 @@ export async function handleMessageTurn({
     emit("message", {
       text: localize(
         language,
-        `Yay, added to your cart! You now have ${totalCount} ${totalCount === 1 ? "item" : "items"} totaling ₹${cart.total}.${highValueNote} Want to add anything else, or ready to check out?`,
+        `${rememberedDish ? "Added " + rememberedDish + " to your cart." : "Yay, added to your cart!"} You now have ${totalCount} ${totalCount === 1 ? "item" : "items"} totaling ₹${cart.total}.${highValueNote} Want to add anything else, or ready to check out?`,
         `Yay, cart में add हो गया! अब ${totalCount} item(s) हैं और total ₹${cart.total} है।${highValueNote} कुछ और जोड़ना है या checkout करें?`
       ),
       grounded: true,
@@ -661,6 +662,7 @@ export async function handleMessageTurn({
     fallbackModeOverride = null,
     isVagueQuery = false,
   }) {
+    if (await reportClosed(searchArgs.restaurant_name || searchArgs.query)) return;
     const sRes = await callMcp("search_restaurants", searchArgs);
     if (sRes.isError) {
       emit("error", sRes.structuredContent);
@@ -763,8 +765,87 @@ export async function handleMessageTurn({
     });
   }
 
+  async function reportClosed(reference, checkOpen = false) {
+    if (!reference) return false;
+    const head = await activeCatalogue();
+    if (!head) return false;
+    const key = reference.trim().replace(/[?!.]+$/, "");
+    const venue = await catalogueCollections().restaurants.findOne(
+      {
+        revision: head.revision,
+        city: user.address.city,
+        ...(/^R\d+$/i.test(key) ? { id: key.toUpperCase() } : { name: key }),
+      },
+      { collation: { locale: "en", strength: 2 }, projection: { name: 1, is_open: 1 } }
+    );
+    if (!venue || (venue.is_open && !checkOpen)) return false;
+    emit("message", {
+      text: venue.is_open
+        ? localize(
+            language,
+            `${venue.name} is open and taking orders.`,
+            `${venue.name} खुला है और orders ले रहा है।`
+          )
+        : localize(
+            language,
+            `${venue.name} is closed and can’t take orders right now. Try searching for the dish without the restaurant name to see open options.`,
+            `${venue.name} अभी बंद है और orders नहीं ले सकता। खुले restaurants के लिए सिर्फ़ dish का नाम खोजें।`
+          ),
+      grounded: true,
+    });
+    return true;
+  }
+
+  async function showCart() {
+    const vRes = await callMcp("view_cart", {});
+    if (vRes.isError) return emit("error", vRes.structuredContent);
+    const cartData = vRes.structuredContent;
+    const itemCount = cartData.items.reduce((sum, i) => sum + i.quantity, 0);
+    emit("snapshot", { kind: "cart", cart: cartData }, cartData.cart_version);
+    emit("message", {
+      text: itemCount
+        ? localize(
+            language,
+            `You've got ${itemCount} ${itemCount === 1 ? "item" : "items"} in your cart (${cartData.items.map((i) => i.quantity + " × " + i.name).join(", ")}) totaling ₹${cartData.total}. Say “preview” or tap Checkout whenever you're ready!`,
+            `आपके cart में ${itemCount} item(s) हैं, total ₹${cartData.total}। Ready हों तो Checkout दबाइए!`
+          )
+        : localize(
+            language,
+            "Your cart is empty right now — tell me what you're craving and I'll find something delicious!",
+            "आपका cart अभी खाली है — बताइए क्या खाने का मन है!"
+          ),
+      grounded: true,
+    });
+    return;
+  }
+
   try {
+    const memory = memoryIntent(message);
+    if (memory?.kind === "cart") return await showCart();
+    if (memory) {
+      const answer = await answerFromOrders(user, memory);
+      if (typeof answer === "string") {
+        emit("message", { text: answer, grounded: true });
+        return;
+      }
+      conversation.pendingAction = null;
+      const { item, restaurantId, restaurant } = answer;
+      await addDish(
+        item.dishId,
+        item.quantity,
+        restaurantId,
+        `${item.quantity} × ${item.name} from ${restaurant}`
+      );
+      return;
+    }
     const namedAdd = parseNamedAdd(message);
+    const availability =
+      /^is\s+(.+?)\s+(?:open|closed|taking orders)(?: right now| now)?[?.!]*$/i.exec(
+        message.trim()
+      );
+    if (availability && (await reportClosed(availability[1], true))) return;
+    const venue = message.match(/\bfrom\s+([^,!?]+?)(?:,|[!?]|$)/i)?.[1];
+    if (await reportClosed(namedAdd?.restaurant || venue)) return;
     if (namedAdd) {
       conversation.pendingAction = null;
       const matches = await findNamedAdd(user, namedAdd, settings.operations.eta);
@@ -1029,6 +1110,7 @@ export async function handleMessageTurn({
 
     if (intent.action === "menu" && (intent.target_reference || intent.positive_query)) {
       let restaurantId = (intent.target_reference || intent.positive_query).trim();
+      if (await reportClosed(restaurantId)) return;
       if (!/^R\d+$/i.test(restaurantId)) {
         const head = await activeCatalogue();
         if (head) {
@@ -1591,27 +1673,7 @@ export async function handleMessageTurn({
       }
     }
 
-    if (intent.action === "view_cart") {
-      const vRes = await callMcp("view_cart", {});
-      const cartData = vRes.structuredContent;
-      const itemCount = cartData.items.reduce((sum, i) => sum + i.quantity, 0);
-      emit("snapshot", { kind: "cart", cart: cartData }, cartData.cart_version);
-      emit("message", {
-        text: itemCount
-          ? localize(
-              language,
-              `You've got ${itemCount} ${itemCount === 1 ? "item" : "items"} in your cart totaling ₹${cartData.total}. Say “preview” or tap Checkout whenever you're ready!`,
-              `आपके cart में ${itemCount} item(s) हैं, total ₹${cartData.total}। Ready हों तो Checkout दबाइए!`
-            )
-          : localize(
-              language,
-              "Your cart is empty right now — tell me what you're craving and I'll find something delicious!",
-              "आपका cart अभी खाली है — बताइए क्या खाने का मन है!"
-            ),
-        grounded: true,
-      });
-      return;
-    }
+    if (intent.action === "view_cart") return await showCart();
 
     if (intent.action === "clear") {
       const clRes = await callMcp("clear_cart", { operation_id: `${requestId}-clear` });
@@ -1699,7 +1761,7 @@ export async function handleMessageTurn({
               )
             : localize(
                 language,
-                `Your order is currently ${prettyStatus}${tracked.status !== "CANCELLED" && tracked.eta_minutes != null ? ` (ETA ~${tracked.eta_minutes} min)` : ""}.`,
+                `Your order is currently ${prettyStatus}${tracked.delivery_at && tracked.status !== "CANCELLED" ? ` (about ${Math.min(tracked.eta_minutes, Math.max(0, Math.ceil((Date.parse(tracked.delivery_at) - Date.now()) / 60000)))} min left)` : ""}.`,
                 `आपके order का status अभी ${prettyStatus} है।`
               ),
         grounded: true,

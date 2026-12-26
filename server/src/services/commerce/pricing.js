@@ -118,8 +118,10 @@ export async function evaluateCart(user, cart, etaPolicy, session) {
       { revision: head.revision, id: cart.restaurantId },
       { session }
     );
-    if (!restaurant || !restaurant.is_open) {
-      blockingReasons.push("Restaurant is closed or unavailable");
+    if (!restaurant) {
+      blockingReasons.push("Restaurant unavailable");
+    } else if (restaurant.is_open !== true) {
+      blockingReasons.push(restaurant.name + " is closed and can’t take orders right now.");
     } else if (restaurant.city.toLowerCase() !== user.address.city.toLowerCase()) {
       blockingReasons.push("Restaurant is outside your delivery city");
     }
@@ -234,6 +236,8 @@ export async function evaluateCart(user, cart, etaPolicy, session) {
     snapshotItems,
     restrictions,
     catalogueRevision: head?.revision ?? null,
+    // Scheduling keeps sub-minute precision even when the displayed ETA rounds up.
+    exactPrepMinutes: prep,
     etaBreakdown,
   };
 }

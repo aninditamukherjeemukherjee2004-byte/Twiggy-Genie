@@ -348,24 +348,20 @@ button:disabled {
   flex-direction: column;
   gap: 32px;
 }
+.feed:has(.welcome) {
+  container: greeting / size;
+  padding: clamp(8px, 2dvh, 20px);
+}
 .welcome {
   margin: auto;
   text-align: center;
   width: min(100%, 760px);
-  padding: 12px 0;
+  padding: 0;
 }
-.welcome-mark {
-  display: grid;
-  place-items: center;
-  background: var(--green);
-  width: 78px;
-  height: 78px;
-  border-radius: 50%;
-  margin: 0 auto 22px;
-  transform: rotate(-9deg);
-}
-.welcome-mark svg {
-  fill: var(--pine);
+.welcome > .foodie-genie {
+  display: block;
+  width: min(100px, 17cqh);
+  margin: 0 auto min(12px, 1.5cqh);
 }
 .welcome h1 {
   font-size: clamp(42px, 4.3vw, 86px);
@@ -385,16 +381,17 @@ button:disabled {
 }
 .suggestions button {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
   position: relative;
   overflow: hidden;
   isolation: isolate;
   border-radius: 22px;
   background: var(--green);
-  min-height: 148px;
-  padding: 17px;
-  text-align: left;
+  min-width: 0;
+  padding: 12px 5px;
+  text-align: center;
   font-weight: bold;
   letter-spacing: -0.03em;
 }
@@ -405,12 +402,11 @@ button:disabled {
   background: #fac074;
 }
 .suggestions .plate {
-  position: absolute;
-  top: -22px;
-  left: calc(50% - 59px);
-  width: 118px;
+  width: min(118px, 90%, 25cqh);
   transform: rotate(-20deg);
-  z-index: -1;
+}
+.suggestions button > svg {
+  display: none;
 }
 .suggestions button:nth-child(2) .plate {
   transform: rotate(35deg);
@@ -514,11 +510,18 @@ button:disabled {
   width: fit-content;
   max-width: 82%;
   border-radius: 22px 22px 4px 22px;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
   white-space: pre-wrap;
 }
+.reply-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
 .speaker {
-  font: 400 24px/1 var(--display);
+  font: 400 20px/1 var(--display);
   letter-spacing: -0.045em;
 }
 .speaker svg {
@@ -526,17 +529,29 @@ button:disabled {
   fill: currentColor;
 }
 .answer > p {
-  margin-top: 13px;
+  margin-top: 10px;
+  line-height: 1.6;
   white-space: pre-wrap;
   max-width: 76ch;
 }
 .tools {
   color: var(--muted);
   font-size: 13px;
-  margin-top: 8px;
+}
+.tools summary {
+  padding: 5px 11px;
+  border-radius: 100px;
+  background: #f2f3e7;
+  width: fit-content;
+  margin-left: auto;
+  cursor: pointer;
+}
+.tools[open] {
+  flex-basis: 100%;
 }
 .tools p {
-  padding-left: 15px;
+  border-left: 2px solid #b9d59b;
+  padding: 3px 12px;
 }
 .restaurant,
 .receipt {
@@ -962,13 +977,6 @@ button:disabled {
   }
   .suggestions button {
     font-size: 14px;
-    padding: 12px;
-    align-items: center;
-    justify-content: center;
-    padding-top: 102px;
-  }
-  .suggestions button > svg {
-    display: none;
   }
   .cart-panel {
     padding: 18px;
@@ -1060,39 +1068,12 @@ button:disabled {
   .welcome {
     padding: 6px 0;
   }
-  .welcome-mark {
-    width: 56px;
-    height: 56px;
-    margin-bottom: 16px;
-  }
-  .welcome-mark svg {
-    width: 29px;
-  }
   .welcome h1 {
     font-size: clamp(34px, 10vw, 50px);
   }
   .welcome p {
     font-size: 15px;
     margin: 15px auto 24px;
-  }
-  .suggestions {
-    grid-template-columns: 1fr;
-    width: min(100%, 340px);
-    margin: auto;
-  }
-  .suggestions button {
-    min-height: 0;
-    justify-content: space-between;
-    padding: 16px 18px 16px 78px;
-    font-size: 16px;
-  }
-  .suggestions button > svg {
-    display: block;
-  }
-  .suggestions .plate {
-    width: 62px;
-    left: 5px;
-    top: 6px;
   }
   .feed {
     padding: 17px;
@@ -1178,6 +1159,8 @@ button:disabled {
 .chat-heading {
   background: #c3dc9e;
   color: var(--pine);
+  padding-block: 0;
+  min-height: 78px;
 }
 .chat-heading strong {
   font: 400 clamp(21px, 3vw, 27px)/1.2 var(--display);
@@ -1185,22 +1168,94 @@ button:disabled {
 .chat-heading small {
   font-size: 13px;
 }
-.chat-heading .genie-avatar {
-  background: #f7ab59;
+.foodie-genie {
+  height: auto;
+  width: clamp(60px, 15vw, 74px);
+  flex: none;
+  align-self: flex-end;
 }
 .feed {
   background: radial-gradient(ellipse at 95% 12%, #fddfc3 0%, transparent 43%), #fff8e9;
 }
 .exchange .bubble {
-  background: #f9b987;
-  color: var(--pine);
-  font-weight: 550;
+  background: var(--pine);
+  color: #fffaf0;
+  line-height: 1.5;
+  box-shadow: 0 3px 8px #243b2210;
 }
 .exchange .answer {
+  width: fit-content;
+  min-width: min(100%, 235px);
+  max-width: 100%;
   padding: clamp(12px, 2vw, 22px);
   background: #fffdf5;
   border: 1px solid #e9dcc5;
+  border-radius: 5px 22px 22px;
+  box-shadow: 0 5px 18px #6b461309;
+}
+.exchange .answer:has(.results, .receipt) {
+  width: 100%;
+}
+.answer .genie-avatar {
+  border-radius: 50%;
+  background: #ffe3bb;
+  width: 32px;
+  height: 32px;
+  flex-basis: 32px;
+}
+.answer .voice-play {
+  text-decoration: none;
+  font-size: 13px;
+  background: #f2f3e7;
   border-radius: 20px;
+  padding: 5px 11px;
+}
+.delivery-time {
+  border-radius: 14px;
+  background: #edf3dc;
+  color: var(--pine);
+  padding: 12px 14px;
+  font-variant-numeric: tabular-nums;
+}
+.delivery-time b {
+  font-size: 18px;
+}
+.duration-track {
+  margin: 9px 0;
+  height: 6px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #dd8036;
+}
+.duration-track span {
+  display: block;
+  height: 100%;
+  background: #417347;
+}
+.duration-labels,
+.duration-labels span,
+.dish-time {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 13px;
+}
+.duration-labels {
+  justify-content: space-between;
+}
+.duration-labels span:last-child svg {
+  color: #ac4b0e;
+}
+.dish-time {
+  color: var(--pine);
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+}
+.dish-time span {
+  color: var(--muted);
+  font-size: 12px;
 }
 .conversation .composer textarea {
   font-family: inherit;
@@ -1403,5 +1458,47 @@ button:disabled {
 @media (prefers-reduced-motion: reduce) {
   .order-scene[data-stage] :is(.order-scene-icon, .order-scene-accent) {
     animation: none;
+  }
+}
+
+@container greeting (height < 540px) {
+  .welcome h1 {
+    font-size: clamp(24px, 8cqi, 40px);
+  }
+  .welcome p {
+    margin: 10px auto 18px;
+    font-size: 14px;
+  }
+}
+@container greeting (height < 410px) {
+  .welcome p {
+    display: none;
+  }
+  .suggestions {
+    margin-top: 10px;
+  }
+}
+@container greeting (height < 285px) {
+  .welcome > .foodie-genie {
+    display: none;
+  }
+}
+@container greeting (height < 215px) {
+  .welcome h1 {
+    display: none;
+  }
+  .suggestions button {
+    padding: 4px;
+    gap: 4px;
+  }
+}
+@container greeting (width < 410px) {
+  .suggestions {
+    gap: 5px;
+  }
+  .suggestions button {
+    font-size: 13px;
+    border-radius: 15px;
+    overflow-wrap: anywhere;
   }
 }

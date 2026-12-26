@@ -73,16 +73,25 @@ export function AppProvider({ children }) {
     const delay = nextOrderPollDelay(orders);
     if (delay === null) return;
     let cancelled = false;
+    let inFlight = false;
     async function pollOrders() {
-      if (cancelled || lock.current) return;
+      if (cancelled || inFlight) return;
+      clearTimeout(timer);
+      if (lock.current) {
+        timer = setTimeout(pollOrders, 1000);
+        return;
+      }
+      inFlight = true;
       try {
         const next = await request("/orders");
         if (!cancelled) setOrders(next.orders);
       } catch {
-        // Ignore transient background refresh errors
+        if (!cancelled) timer = setTimeout(pollOrders, 5000);
+      } finally {
+        inFlight = false;
       }
     }
-    const timer = setTimeout(pollOrders, delay);
+    let timer = setTimeout(pollOrders, delay);
     const onFocus = () => void pollOrders();
     window.addEventListener("focus", onFocus);
     return () => {

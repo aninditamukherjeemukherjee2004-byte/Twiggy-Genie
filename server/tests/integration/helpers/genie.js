@@ -23,6 +23,10 @@ export async function checkGenie(baseUrl) {
   const vegDish = await catalogueCollections().dishes.findOne({
     revision: head.revision,
     veg_type: "veg",
+    name: /\bdosa\b/i,
+    restaurant_id: { $in: await catalogueCollections().restaurants.distinct("id", {
+      revision: head.revision, city: "Bengaluru", is_open: true,
+    }) },
   });
   expect(vegDish).toBeTruthy();
 
@@ -55,6 +59,15 @@ export async function checkGenie(baseUrl) {
     return parseSseEvents(await res.text());
   }
 
+  const closed = await catalogueCollections().restaurants.findOne({
+    revision: head.revision, city: "Bengaluru", is_open: false,
+  });
+  for (const message of [`order dosa from ${closed.name}`, `menu ${closed.id}`, `Is ${closed.name} open?`]) {
+    const events = await streamTurn({ turn_id: "closed", expected_turn_version: 0, message });
+    expect(events.find(e => e.event_type === "message")?.payload.text).toContain(`${closed.name} is closed`);
+    expect(events.some(e => e.payload.kind === "cart" || e.payload.kind === "search")).toBe(false);
+  }
+
   const rasmalaiUser = await fetch(`${api}eval/token`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -80,6 +93,8 @@ export async function checkGenie(baseUrl) {
   const updated = specific.find((event) => event.payload.kind === "cart");
   expect(updated.payload.cart.items).toMatchObject([{ dish_id: "D1965", quantity: 1 }]);
   expect(updated.payload.cart.total).toBe(186);
+  const saved = await rasmalaiTurn("What’s in my cart?");
+  expect(saved.find(e => e.payload.kind === "cart")?.payload.cart.items).toEqual(updated.payload.cart.items);
 
   // A vague edit must ask one question without creating an item.
   const emptyEdit = await streamTurn({
@@ -186,6 +201,28 @@ export async function checkGenie(baseUrl) {
   );
   expect(orderSnap).toBeTruthy();
   expect(orderSnap.payload.order.status).toBe("PLACED");
+  const remembered = await streamTurn({
+    turn_id: "memory", expected_turn_version: 0, message: "What was my last order?",
+  });
+  expect(remembered.find(e => e.event_type === "message")?.payload.text).toContain(orderSnap.payload.order.items[0].name);
+  const otherUser = await rasmalaiTurn("What is my usual?");
+  expect(otherUser.find(e => e.event_type === "message")?.payload.text).toContain("couldn’t find");
+  const repeatRequest = "order the last dosa i ordered again";
+  const missing = await rasmalaiTurn(repeatRequest);
+  expect(missing.find(e => e.event_type === "message")?.payload.text).toContain("unchanged");
+  expect(missing.some(e => e.payload.tool === "add_to_cart")).toBe(false);
+  const repeated = await streamTurn({
+    turn_id: "repeat-dosa",
+    expected_turn_version: 0,
+    message: repeatRequest,
+  });
+  const cart = repeated.find(e => e.payload.kind === "cart")?.payload.cart;
+  expect(cart).toMatchObject({
+    restaurant_id: vegDish.restaurant_id,
+    items: [{ dish_id: vegDish.id, quantity: qty }],
+  });
+  expect(repeated.filter(e => e.event_type === "tool_summary").map(e => e.payload.tool))
+    .toEqual(["add_to_cart"]);
 
   // 7. Track latest active order without requiring order UUID
   const trackEvents = await streamTurn({

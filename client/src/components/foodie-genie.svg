@@ -1,0 +1,58 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 168 166"
+  fill="#fffdfb"
+  stroke="#813623"
+  stroke-width="3"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  width="168" height="166"
+>
+  <style>
+    .genie-hand {
+      transform-box: view-box;
+      transform-origin: 46px 128px;
+      animation: fingertip-tap 800ms ease-in-out infinite;
+    }
+    .genie-hand-delay {
+      animation-delay: -400ms;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .genie-hand {
+        animation: none;
+      }
+    }
+    @keyframes fingertip-tap {
+      0%, 100% {
+        transform: translateX(-4px) rotate(6deg);
+      }
+      25%, 75% {
+        transform: translateX(-2px);
+      }
+      50% {
+        transform: rotate(-9deg);
+      }
+    }
+  </style>
+  <path d="M44 165 Q45 136 53 115 H117 Q124 137 125 165" />
+  <path d="M84 4 C40 4 7 31 7 72 C7 117 34 129 84 129 S161 116 161 72 C161 31 128 4 84 4Z" />
+  <g stroke="none">
+    <ellipse fill="#facab0" cx="48" cy="109" rx="11" ry="6" />
+    <ellipse fill="#facab0" cx="119" cy="109" rx="11" ry="6" />
+    <circle fill="#813623" cx="59" cy="102" r="6.6" />
+    <circle fill="#813623" cx="104" cy="102" r="6.6" />
+  </g>
+  <path
+    fill="none"
+    d="M52 94 Q59 93 60 88 M100 87 Q103 91 109 90 M73 101 C70 108 80 109 81 102 C85 110 92 106 89 101"
+  />
+  <g stroke-width="1.5">
+    <path fill="#ffa52f" stroke="#bc581a" d="M94 108 l6 2 -4 5 -4 -3 Z" />
+    <circle fill="#ffbc42" stroke="#bc581a" cx="105" cy="116" r="2.5" />
+    <path fill="#6c993f" stroke="#416323" d="M62 114 Q68 108 70 114 Q66 119 62 114Z" />
+  </g>
+  <path class="genie-hand" d="M46 126 C35 146 50 151 63 149 Q78 148 81 134 C91 128 85 123 77 128 Q68 126 60 130 Q53 127 46 126Z" />
+  <g transform="translate(168 0) scale(-1 1)">
+    <path class="genie-hand genie-hand-delay" d="M46 126 C35 146 50 151 63 149 Q78 148 81 134 C91 128 85 123 77 128 Q68 126 60 130 Q53 127 46 126Z" />
+  </g>
+</svg>

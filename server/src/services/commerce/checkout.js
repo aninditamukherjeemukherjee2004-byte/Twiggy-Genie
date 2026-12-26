@@ -10,36 +10,15 @@ function domainError(status, code, message, recoveryAction, extra = {}) {
   return Object.assign(new Error(message), { status, code, recoveryAction, ...extra });
 }
 
-const SIM_MS_PER_MINUTE = Math.max(250, Number(process.env.ORDER_SIM_MS_PER_MINUTE) || 1000);
-
-/**
- * Build order lifecycle deadlines proportional to dish prep time and
- * coordinate-distance travel time (default: 1 simulated minute = 1 second).
- * @param {Date} placedAt
- * @param {{ prepMinutes?: number, travelMinutes?: number, etaMinutes?: number }} [timing]
- * @param {number} [msPerMinute]
- */
-export function buildDeadlines(placedAt, timing = {}, msPerMinute = SIM_MS_PER_MINUTE) {
-  const base = placedAt.getTime();
-  const prep = Math.max(1, Math.ceil(timing.prepMinutes ?? Math.max(1, (timing.etaMinutes ?? 20) * 0.6)));
-  const travel = Math.max(
-    1,
-    Math.ceil(timing.travelMinutes ?? Math.max(1, (timing.etaMinutes ?? 20) - prep))
-  );
-
-  const acceptedMs = Math.max(4_000, Math.round(prep * 0.25 * msPerMinute));
-  const preparingMs = Math.max(acceptedMs + 2_000, Math.round(prep * 0.5 * msPerMinute));
-  const outForDeliveryMs = Math.max(preparingMs + 2_000, Math.round(prep * msPerMinute));
-  const deliveredMs = Math.max(
-    outForDeliveryMs + 2_000,
-    Math.round((prep + travel) * msPerMinute)
-  );
-
+// The kitchen starts immediately upon acceptance, with no extra handoff delay.
+export function buildDeadlines(placedAt, { prepMinutes, travelMinutes }) {
+  const acceptedAt = placedAt.getTime() + 5_000;
+  const dispatchAt = acceptedAt + Math.round(prepMinutes * 60_000);
   return [
-    { status: "ACCEPTED", at: new Date(base + acceptedMs) },
-    { status: "PREPARING", at: new Date(base + preparingMs) },
-    { status: "OUT_FOR_DELIVERY", at: new Date(base + outForDeliveryMs) },
-    { status: "DELIVERED", at: new Date(base + deliveredMs) },
+    { status: "ACCEPTED", at: new Date(acceptedAt) },
+    { status: "PREPARING", at: new Date(acceptedAt) },
+    { status: "OUT_FOR_DELIVERY", at: new Date(dispatchAt) },
+    { status: "DELIVERED", at: new Date(dispatchAt + travelMinutes * 60_000) },
   ];
 }
 
@@ -149,7 +128,8 @@ export async function placeOrder(user, input, settings, channel = "mcp") {
       throw domainError(
         409,
         "STALE_PREVIEW",
-        "Catalogue availability or pricing changed after preview",
+        evaluated.cart.blocking_reasons[0] ??
+          "Catalogue availability or pricing changed after preview",
         "Refresh your cart and generate a new preview."
       );
     }
@@ -212,9 +192,8 @@ export async function placeOrder(user, input, settings, channel = "mcp") {
     }
 
     const deadlines = buildDeadlines(now, {
-      prepMinutes: evaluated.etaBreakdown?.prepMinutes ?? confirmation.prepMinutes,
-      travelMinutes: evaluated.etaBreakdown?.travelMinutes ?? confirmation.travelMinutes,
-      etaMinutes: evaluated.etaBreakdown?.etaMinutes ?? confirmation.etaMinutes,
+      prepMinutes: evaluated.exactPrepMinutes,
+      travelMinutes: evaluated.etaBreakdown.travelMinutes,
     });
     const [order] = await Order.create(
       [
@@ -230,9 +209,7 @@ export async function placeOrder(user, input, settings, channel = "mcp") {
           catalogueRevision: confirmation.catalogueRevision,
           status: "PLACED",
           statusVersion: 0,
-          etaMinutes: evaluated.etaBreakdown?.etaMinutes ?? confirmation.etaMinutes,
-          prepMinutes: evaluated.etaBreakdown?.prepMinutes ?? confirmation.prepMinutes,
-          travelMinutes: evaluated.etaBreakdown?.travelMinutes ?? confirmation.travelMinutes,
+          ...evaluated.etaBreakdown,
           placedAt: now,
           history: [{ status: "PLACED", at: now }],
           deadlines,

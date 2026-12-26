@@ -3,7 +3,8 @@ import { useApp } from "../state.jsx";
 import { canApprove, hasAddress } from "../features/chat/turn.js";
 import { Icon, money } from "./UI.jsx";
 import { Results } from "./Results.jsx";
-import { Receipt, Summary } from "./OrderPanel.jsx";
+import { FoodieGenie } from "./FoodieGenie.jsx";
+import { DeliveryTime, Receipt, Summary } from "./OrderPanel.jsx";
 import { Plate, meals } from "../landing/Plate.jsx";
 import { usePlayback, useRecorder } from "../features/chat/useVoice.js";
 
@@ -25,9 +26,7 @@ function Welcome({ choose }) {
   const { profile } = useApp();
   return (
     <div className="welcome">
-      <div className="welcome-mark">
-        <Icon name="spark" size={40} />
-      </div>
+      <FoodieGenie />
       <h1>
         What are you <em>craving?</em>
       </h1>
@@ -76,9 +75,8 @@ function Approval({ reply }) {
     <article className="receipt preview">
       <h3>{challenge ? "Heads-up! Over ₹2,000" : "Review your order"}</h3>
       <Summary value={preview.cart} />
-      <p>
-        {preview.masked_destination} · ETA {preview.eta_minutes} min
-      </p>
+      <DeliveryTime value={preview} />
+      <p>{preview.masked_destination}</p>
       {ready ? (
         <>
           <small>
@@ -144,26 +142,28 @@ function Answer({ reply, playback, speech, recording }) {
         </p>
       )}
       <div className="answer">
-        <div className="speaker">
-          <span className="genie-avatar">
-            <Icon name="spark" size={19} />
-          </span>
-          Genie
+        <div className="reply-heading">
+          <div className="speaker">
+            <span className="genie-avatar">
+              <Icon name="spark" size={19} />
+            </span>
+            Genie
+          </div>
+          {reply.tools.length > 0 && (
+            <details className="tools">
+              <summary>
+                {reply.tools.length} {reply.tools.length === 1 ? "step" : "steps"}{" "}
+                {!reply.tools.every((t) => t.ok) && " · Needs attention"}
+              </summary>
+              {reply.tools.map((tool, i) => (
+                <p key={i}>
+                  {progress[tool.tool] ?? tool.tool.replaceAll("_", " ")} ·{" "}
+                  {tool.ok ? "Done" : (tool.code ?? "Failed")}
+                </p>
+              ))}
+            </details>
+          )}
         </div>
-        {reply.tools.length > 0 && (
-          <details className="tools">
-            <summary>
-              {reply.tools.length} {reply.tools.length === 1 ? "step" : "steps"} ·{" "}
-              {reply.tools.every((t) => t.ok) ? "Completed" : "Needs attention"}
-            </summary>
-            {reply.tools.map((tool, i) => (
-              <p key={i}>
-                {progress[tool.tool] ?? tool.tool.replaceAll("_", " ")} ·{" "}
-                {tool.ok ? "Done" : (tool.code ?? "Failed")}
-              </p>
-            ))}
-          </details>
-        )}
         {reply.pending && (
           <p className="genie-thinking" role="status">
             {step}
@@ -256,9 +256,7 @@ export function ChatPanel() {
   return (
     <>
       <header className="chat-heading">
-        <span className="genie-avatar">
-          <Icon name="spark" size={20} />
-        </span>
+        <FoodieGenie />
         <div>
           <strong>Genie Chat</strong>
           <small>English and Hinglish · Type or speak</small>

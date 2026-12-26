@@ -148,7 +148,6 @@ function listRelaxedFilters(filters) {
     relaxed.push("price");
   }
   if (filters.minRating !== undefined) relaxed.push("rating");
-  if (filters.maxEta !== undefined) relaxed.push("eta");
   if (filters.minSpice !== undefined || filters.maxSpice !== undefined) relaxed.push("spice");
   return relaxed;
 }
@@ -230,6 +229,12 @@ export async function hybridSearch({
     const baseSafeFilters = {
       diet: structuredFilters.diet,
       allergens: structuredFilters.allergens,
+      restaurantName: structuredFilters.restaurantName,
+      restaurantId: structuredFilters.restaurantId,
+      maxEta: structuredFilters.maxEta,
+      quantity: structuredFilters.quantity,
+      cartRestaurantId: structuredFilters.cartRestaurantId,
+      cartSubtotalPaise: structuredFilters.cartSubtotalPaise,
     };
     const priceOnlyFilters = {
       ...baseSafeFilters,
@@ -237,15 +242,11 @@ export async function hybridSearch({
       ...(structuredFilters.maxTotal !== undefined ? { maxTotal: structuredFilters.maxTotal } : {}),
       ...(structuredFilters.limits?.length ? { limits: structuredFilters.limits } : {}),
     };
-    const hasPriceConstraint =
-      structuredFilters.maxPrice !== undefined ||
-      structuredFilters.maxTotal !== undefined ||
-      Boolean(structuredFilters.limits?.length);
 
     let safePool = null;
     let relaxed = [];
 
-    // Tier 1: Keep requested cuisine (if any) and relax price/rating/ETA/spice.
+    // Offer same-cuisine alternatives first, always within the delivery window.
     if (structuredFilters.cuisine) {
       const cuisinePool = await search(
         user,
@@ -259,19 +260,10 @@ export async function hybridSearch({
       }
     }
 
-    // Tier 2: Keep price constraint (if any) and relax cuisine/rating/ETA/spice.
-    if ((!safePool || !safePool.dishes.length) && hasPriceConstraint) {
-      const budgetPool = await search(user, priceOnlyFilters, "dishes", settings.operations.eta);
-      if (budgetPool.dishes.length) {
-        safePool = budgetPool;
-        relaxed = listRelaxedFilters(structuredFilters).filter((f) => f !== "price");
-      }
-    }
-
-    // Tier 3: Relax all soft filters (keep only diet, allergens, open, city, profile budget).
-    if (!safePool || !safePool.dishes.length) {
-      safePool = await search(user, baseSafeFilters, "dishes", settings.operations.eta);
-      relaxed = listRelaxedFilters(structuredFilters);
+    // When broadening cuisine, keep the budget as well as the venue and ETA.
+    if (!safePool) {
+      safePool = await search(user, priceOnlyFilters, "dishes", settings.operations.eta);
+      relaxed = listRelaxedFilters(structuredFilters).filter((f) => f !== "price");
     }
 
     const ranked = rankDishesBySimilarityAndRating(safePool.dishes, queryText, {

@@ -581,6 +581,9 @@
           "minimum": 0,
           "maximum": 9007199254740991
         },
+        "prep_minutes": { "type": "integer", "minimum": 0 },
+        "travel_minutes": { "type": "integer", "minimum": 0 },
+        "delivery_at": { "type": "string", "format": "date-time", "pattern": "Z$" },
         "next_transition_at": {
           "type": "string",
           "format": "date-time",
