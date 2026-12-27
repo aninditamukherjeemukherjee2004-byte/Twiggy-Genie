@@ -1,0 +1,970 @@
+{
+  "generated_at": "2026-12-27T07:24:39.185335+00:00",
+  "metadata": {
+    "offline": true,
+    "live_groq": false,
+    "base_url": "http://127.0.0.1:51139",
+    "intent_count": 40,
+    "selected_ids": null,
+    "interval_seconds": 0,
+    "retry_count": 0
+  },
+  "counts": {
+    "attempted": 40,
+    "passed": 34,
+    "budget_substitutions": 39
+  },
+  "metrics": {
+    "task_success_rate": 0.85,
+    "provider_cost_usd": 0,
+    "constraint_violations": 0,
+    "avg_tool_calls": 2.1,
+    "median_latency_ms": 61.31,
+    "p95_latency_ms": 178.66
+  },
+  "substitutions": [
+    {
+      "intent_id": 1,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 2,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 3,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 4,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 6,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 7,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 8,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 9,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 10,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 11,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 12,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 13,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 14,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 15,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 16,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 17,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 18,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 19,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 20,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 21,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 22,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 23,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 24,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 25,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 26,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 27,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 28,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 29,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 30,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 31,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 32,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 33,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 34,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 35,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 36,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 37,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 38,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 39,
+      "substituted_budget": 1000
+    },
+    {
+      "intent_id": 40,
+      "substituted_budget": 1000
+    }
+  ],
+  "cases": [
+    {
+      "id": 1,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 14,
+      "tool_calls": 5,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue",
+        "controller",
+        "controller",
+        "controller"
+      ],
+      "suggestion_modes": [],
+      "turns": 4,
+      "approvals": [
+        "approval"
+      ],
+      "orders": 1,
+      "latency_ms": 281.4
+    },
+    {
+      "id": 2,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 5,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue",
+        "controller",
+        "controller",
+        "controller"
+      ],
+      "suggestion_modes": [],
+      "turns": 4,
+      "approvals": [
+        "approval"
+      ],
+      "orders": 1,
+      "latency_ms": 196.68
+    },
+    {
+      "id": 3,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 1,
+      "interpretation": [],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "similar_within_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 79.8
+    },
+    {
+      "id": 4,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 3,
+      "interpretation": [],
+      "summary_fallbacks": 2,
+      "reply_sources": [
+        "catalogue",
+        "catalogue"
+      ],
+      "suggestion_modes": [],
+      "turns": 2,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 94.06
+    },
+    {
+      "id": 5,
+      "passed": false,
+      "violations": [],
+      "reason": "missing matching confirmed order",
+      "offered": 0,
+      "tool_calls": 1,
+      "interpretation": [],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "empty"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 61.31
+    },
+    {
+      "id": 6,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 1,
+      "interpretation": [],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "empty"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 59.56
+    },
+    {
+      "id": 7,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue"
+      ],
+      "suggestion_modes": [],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 55.11
+    },
+    {
+      "id": 8,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 23,
+      "tool_calls": 4,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue",
+        "controller",
+        "controller",
+        "controller"
+      ],
+      "suggestion_modes": [],
+      "turns": 4,
+      "approvals": [
+        "approval"
+      ],
+      "orders": 1,
+      "latency_ms": 175.15
+    },
+    {
+      "id": 9,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue"
+      ],
+      "suggestion_modes": [],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 57.88
+    },
+    {
+      "id": 10,
+      "passed": false,
+      "violations": [],
+      "reason": "no verified alternative or allergen refusal",
+      "offered": 25,
+      "tool_calls": 2,
+      "interpretation": [],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "relaxed_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 71.53
+    },
+    {
+      "id": 11,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 3,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "controller",
+        "catalogue"
+      ],
+      "suggestion_modes": [],
+      "turns": 2,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 75.52
+    },
+    {
+      "id": 12,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 1,
+      "interpretation": [],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "similar_within_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 64.65
+    },
+    {
+      "id": 13,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 1,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue"
+      ],
+      "suggestion_modes": [],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 51.15
+    },
+    {
+      "id": 14,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue"
+      ],
+      "suggestion_modes": [],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 54.77
+    },
+    {
+      "id": 15,
+      "passed": false,
+      "violations": [],
+      "reason": "missing matching confirmed order",
+      "offered": 25,
+      "tool_calls": 1,
+      "interpretation": [],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "similar_within_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 52.65
+    },
+    {
+      "id": 16,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue"
+      ],
+      "suggestion_modes": [],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 53.12
+    },
+    {
+      "id": 17,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "interpretation": [],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "relaxed_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 74.25
+    },
+    {
+      "id": 18,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 3,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "controller",
+        "catalogue"
+      ],
+      "suggestion_modes": [],
+      "turns": 2,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 72.96
+    },
+    {
+      "id": 19,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 1,
+      "interpretation": [],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "similar_within_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 57.52
+    },
+    {
+      "id": 20,
+      "passed": false,
+      "violations": [],
+      "reason": "no matching suggestion",
+      "offered": 21,
+      "tool_calls": 1,
+      "interpretation": [],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "similar_within_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 55.2
+    },
+    {
+      "id": 21,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue"
+      ],
+      "suggestion_modes": [],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 52.92
+    },
+    {
+      "id": 22,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 20,
+      "tool_calls": 4,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue",
+        "controller",
+        "controller",
+        "controller"
+      ],
+      "suggestion_modes": [],
+      "turns": 4,
+      "approvals": [
+        "approval"
+      ],
+      "orders": 1,
+      "latency_ms": 178.66
+    },
+    {
+      "id": 23,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue"
+      ],
+      "suggestion_modes": [],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 52.57
+    },
+    {
+      "id": 24,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "interpretation": [],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "relaxed_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 65.77
+    },
+    {
+      "id": 25,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 3,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "controller",
+        "catalogue"
+      ],
+      "suggestion_modes": [],
+      "turns": 2,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 70.75
+    },
+    {
+      "id": 26,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 1,
+      "interpretation": [],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "similar_within_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 57.02
+    },
+    {
+      "id": 27,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 22,
+      "tool_calls": 1,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue"
+      ],
+      "suggestion_modes": [],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 48.86
+    },
+    {
+      "id": 28,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue"
+      ],
+      "suggestion_modes": [],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 49.89
+    },
+    {
+      "id": 29,
+      "passed": false,
+      "violations": [],
+      "reason": "missing matching confirmed order",
+      "offered": 25,
+      "tool_calls": 1,
+      "interpretation": [],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "similar_within_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 56.37
+    },
+    {
+      "id": 30,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue"
+      ],
+      "suggestion_modes": [],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 45.86
+    },
+    {
+      "id": 31,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "interpretation": [],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "relaxed_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 64.88
+    },
+    {
+      "id": 32,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 3,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "controller",
+        "catalogue"
+      ],
+      "suggestion_modes": [],
+      "turns": 2,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 72.3
+    },
+    {
+      "id": 33,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 1,
+      "interpretation": [],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "similar_within_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 63.01
+    },
+    {
+      "id": 34,
+      "passed": false,
+      "violations": [],
+      "reason": "no matching suggestion",
+      "offered": 0,
+      "tool_calls": 1,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue"
+      ],
+      "suggestion_modes": [
+        "empty"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 60.39
+    },
+    {
+      "id": 35,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue"
+      ],
+      "suggestion_modes": [],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 53.57
+    },
+    {
+      "id": 36,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 4,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue",
+        "controller",
+        "controller",
+        "controller"
+      ],
+      "suggestion_modes": [],
+      "turns": 4,
+      "approvals": [
+        "approval"
+      ],
+      "orders": 1,
+      "latency_ms": 154.46
+    },
+    {
+      "id": 37,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "catalogue"
+      ],
+      "suggestion_modes": [],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 51.32
+    },
+    {
+      "id": 38,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 2,
+      "interpretation": [],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "relaxed_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 62.31
+    },
+    {
+      "id": 39,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 0,
+      "tool_calls": 3,
+      "interpretation": [],
+      "summary_fallbacks": 1,
+      "reply_sources": [
+        "controller",
+        "catalogue"
+      ],
+      "suggestion_modes": [],
+      "turns": 2,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 71.01
+    },
+    {
+      "id": 40,
+      "passed": true,
+      "violations": [],
+      "reason": "ok",
+      "offered": 25,
+      "tool_calls": 1,
+      "interpretation": [],
+      "summary_fallbacks": 0,
+      "reply_sources": [
+        "policy"
+      ],
+      "suggestion_modes": [
+        "similar_within_filters"
+      ],
+      "turns": 1,
+      "approvals": [],
+      "orders": 0,
+      "latency_ms": 54.48
+    }
+  ]
+}
