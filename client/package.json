@@ -11,6 +11,9 @@
     "react": "^19",
     "react-dom": "^19"
   },
+  "optionalDependencies": {
+    "lightningcss-linux-x64-gnu": "1.33.0"
+  },
   "devDependencies": {
     "vite": "^7",
     "@vitejs/plugin-react": "^5",
